@@ -1417,7 +1417,7 @@ function speakChappyVoice(text, callback, replyShownAt) {
               '\\n終了理由：' + (data.diagnostics.finishReason ?? '不明') +
               '\\n生成トークン数：' + (data.diagnostics.completionTokens ?? '不明') +
               '\\n回答文字数：' + (data.diagnostics.responseTextLength ?? '不明') : '') +
-            '\\n\\nD1への保存：なし';
+            '\\n\\n抽出・保存は完了していないよ。';
           return;
         }
         const savedCandidates = Number(data.savedCandidates || 0);
@@ -1437,7 +1437,7 @@ function speakChappyVoice(text, callback, replyShownAt) {
           console.log('[記憶抽出] 完了。開発用D1に新規候補 ' + savedCandidates + '件を保存。');
         }
       } catch (error) {
-        if (!automatic) output.textContent = '通信エラー：' + (error.message || error) + '\\nD1への保存：なし';
+        if (!automatic) output.textContent = '処理結果を確認できなかったよ：' + (error.message || error) + '\\n保存状態は管理画面で確認してね。';
         else console.warn('[記憶抽出] 失敗。自動再試行なし:', error.message || error);
       } finally {
         extractionInFlight = false;
