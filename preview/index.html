@@ -1343,6 +1343,23 @@ function speakChappyVoice(text, callback, replyShownAt) {
       }, 45000);
     }
 
+    async function refreshMemoryCandidates() {
+      const deviceToken = localStorage.getItem(TOKEN_KEY);
+      if (!deviceToken) return;
+      const response = await fetch(API_URL + '/memory-candidates', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Authorization': 'Bearer ' + deviceToken
+        },
+        body: JSON.stringify({ action: 'list' })
+      });
+      if (!response.ok) throw new Error('記憶候補の更新に失敗しました');
+      const data = await response.json();
+      if (!Array.isArray(data.candidates)) throw new Error('記憶候補の形式が正しくありません');
+      cachedD1MemoryCandidates = data.candidates;
+    }
+
     // 実際のマイク会話をGLMに渡し、候補はWorker経由で開発用D1へ保存する。
     async function runMemoryExtractionTest(automatic = false) {
       const button = document.getElementById('memory-test-button');
@@ -1404,6 +1421,7 @@ function speakChappyVoice(text, callback, replyShownAt) {
           return;
         }
         const savedCandidates = Number(data.savedCandidates || 0);
+        await refreshMemoryCandidates();
         if (!automatic) {
           output.textContent =
             '対象：このページでの実際の会話（' + conversationSlice.length + '発言・返答）\\n' +
