@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>チャッピー開発用端末登録</title>
+  <title>チャッピーの初回端末登録</title>
   <style>
     body {
       font-family: sans-serif;
@@ -53,16 +53,16 @@
   </style>
 </head>
 <body>
-  <h1>🐱 チャッピー開発用端末登録</h1>
-  <p>※これは開発環境専用ページだよ。本番環境の登録には使わないでね。</p>
-  <p>管理者パスワードを入力して、この端末を登録するよ。</p>
+  <h1>🐱 チャッピーの初回登録</h1>
+  <p>はじめて使うときに、この端末を一度だけ登録するよ。</p>
+  <p>登録用パスワードを入力してね。登録が終わったら、ホーム画面のチャッピーのアイコンからいつでもお話しできるよ。</p>
 
   <form id="registerForm">
     <div class="password-row">
       <input
         id="password"
         type="password"
-        placeholder="管理者パスワード"
+        placeholder="登録用パスワード"
         autocomplete="current-password"
         required
       >
@@ -93,7 +93,7 @@
 
     if (localStorage.getItem(TOKEN_KEY)) {
       form.hidden = true;
-      message.textContent = "この端末はすでに登録されているよ。チャッピーを使える状態だよ🐾";
+      message.textContent = "この端末は登録済みだよ。ホーム画面のチャッピーのアイコンからお話しできるよ🐾";
       openChappy.hidden = false;
     }
 
