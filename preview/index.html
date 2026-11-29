@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>チャッピーとお話し（検証モード）</title>
+  <title>チャッピーとお話し</title>
   <!-- Google Fonts: Kiwi Maru (太字対応) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -162,42 +162,6 @@
       vertical-align: baseline;
     }
 
-    #memory-test-panel {
-      width: 100%;
-      max-width: 520px;
-      padding: 10px 12px;
-      border: 1px solid #d8d8e8;
-      border-radius: 12px;
-      background: #f5f5fb;
-      color: #24243a;
-      font-size: 0.78rem;
-      line-height: 1.45;
-    }
-    #memory-test-button {
-      margin-top: 7px;
-      padding: 8px 14px;
-      border: 0;
-      border-radius: 8px;
-      background: #4b568c;
-      color: white;
-      font-size: 0.85rem;
-      cursor: pointer;
-    }
-    #memory-test-button:disabled { opacity: 0.55; cursor: wait; }
-    #memory-test-result {
-      display: none;
-      max-height: 180px;
-      overflow: auto;
-      margin-top: 8px;
-      padding: 8px;
-      border-radius: 8px;
-      background: #fff;
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
-      user-select: text;
-      -webkit-user-select: text;
-    }
-
     #mic-button {
       width: 72px;
       height: 72px;
@@ -270,11 +234,6 @@
         <img id="mic-icon-img" src="/mic-bk.png" alt="🎙️" onerror="this.style.display='none'; this.parentNode.innerText='🎙️';">
       </button>
 
-      <div id="memory-test-panel">
-        <div><strong>開発テスト：</strong>実際のマイク会話からGLM記憶抽出（D1保存なし）</div>
-        <button id="memory-test-button" type="button" onclick="runMemoryExtractionTest()">記憶抽出テストを実行</button>
-        <pre id="memory-test-result" aria-live="polite"></pre>
-      </div>
     </div>
 
   </div>
