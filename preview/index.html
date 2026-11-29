@@ -34,7 +34,7 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      background-image: url('/bg-winter.png');
+      background-image: url('./bg-winter.png');
       background-size: cover;
       background-position: center;
       background-repeat: no-repeat;
@@ -212,18 +212,18 @@
 
     <div id="chat-scroll-area">
       <div class="chat-bubble bubble-chappy">
-        チャッピーだよ！何か話しかけてね🐾
+        何か話しかけてにゃ👣
       </div>
     </div>
 
     <div id="character-area">
-      <img id="chappy-image" src="/cat-default.png" alt="チャッピー">
+      <img id="chappy-image" src="./cat-default.png" alt="チャッピー">
     </div>
 
     <div id="bottom-card">
       <div id="counter-wrapper">
         <div id="counter-text-line">
-          <img id="hanamaru-icon" src="/hanamaru.png" alt="はなまる">
+          <img id="hanamaru-icon" src="./hanamaru.png" alt="はなまる">
           <span>今日</span>
           <span id="talk-count">0</span>
           <span>回お話ししたにゃ🐾</span>
@@ -231,7 +231,7 @@
       </div>
 
       <button id="mic-button" class="state-idle" onclick="handleMicClick()">
-        <img id="mic-icon-img" src="/mic-bk.png" alt="🎙️" onerror="this.style.display='none'; this.parentNode.innerText='🎙️';">
+        <img id="mic-icon-img" src="./mic-bk.png" alt="🎙️" onerror="this.style.display='none'; this.parentNode.innerText='🎙️';">
       </button>
 
     </div>
@@ -1251,7 +1251,7 @@ function speakChappyVoice(text, callback, replyShownAt) {
     function setButtonState(state) {
       micButton.className = 'state-' + state;
       if (state === 'idle') {
-        micIconImg.src = '/mic-bk.png';
+        micIconImg.src = './mic-bk.png';
       } else {
         micIconImg.src = '/mic-icon.png';
       }
@@ -1296,7 +1296,7 @@ function speakChappyVoice(text, callback, replyShownAt) {
       extractionTimer = setTimeout(() => {
         extractionTimer = null;
         if (currentState !== 'idle' || extractionInFlight) return;
-        runMemoryExtractionTest(true).catch(error => {
+        runMemoryExtraction(true).catch(error => {
           console.warn('[記憶抽出] 会話を妨げず終了しました:', error);
         });
       }, 45000);
@@ -1320,44 +1320,27 @@ function speakChappyVoice(text, callback, replyShownAt) {
     }
 
     // 実際のマイク会話をGLMに渡し、候補はWorker経由で開発用D1へ保存する。
-    async function runMemoryExtractionTest(automatic = false) {
-      const button = document.getElementById('memory-test-button');
-      const output = document.getElementById('memory-test-result');
+    // 実際の会話をGLMに渡し、候補はWorker経由でD1へ保存する。画面にはテスト操作を表示しない。
+    async function runMemoryExtraction(automatic = false) {
       const deviceToken = localStorage.getItem(TOKEN_KEY);
-      output.style.display = 'block';
-      output.textContent = '';
       if (!deviceToken) {
-        output.textContent = '端末登録が見つからないにゃ。登録済みのパソコン画面で開いているか確認してね。';
+        console.warn('[記憶抽出] 端末登録がないため今回は終了しました。');
         return;
       }
+      if (currentState !== 'idle' || extractionInFlight || extractionConversation.length === 0) return;
 
-      if (currentState !== 'idle') {
-        output.textContent = '会話が終わってからテストしてね。マイクの利用中やチャッピーの返事中は実行できないよ。';
-        return;
-      }
-      if (extractionConversation.length === 0) {
-        output.textContent = 'まだ実際の会話がありません。先にマイクでチャッピーと会話してね。\nD1への保存：なし';
-        return;
-      }
       const conversationStart = automatic ? lastExtractedConversationLength : 0;
       const conversationSlice = extractionConversation.slice(conversationStart);
-      const actualConversation = conversationSlice.join('\n');
+      const actualConversation = conversationSlice.join('\\n');
       if (!actualConversation.trim()) return;
       if (actualConversation.length > 12000) {
-        if (!automatic) output.textContent = '今回の会話が12,000文字を超えています。ページを開き直して、短い会話でテストしてね。\nD1への保存：なし';
+        console.warn('[記憶抽出] 会話が12,000文字を超えたため今回は終了しました。');
+        lastExtractedConversationLength = extractionConversation.length;
         return;
       }
 
-      if (extractionInFlight) return;
       extractionInFlight = true;
-      // 失敗しても同じ会話を自動再送しない。次の新しい会話が来た時だけ次回対象にする。
       lastExtractedConversationLength = extractionConversation.length;
-      if (!automatic) {
-        button.disabled = true;
-        button.textContent = '抽出中…';
-        output.style.display = 'block';
-        output.textContent = '実際の会話をGLMに送っているよ。少し待ってね。';
-      }
       try {
         const response = await fetch(API_URL + '/memory-extract-test', {
           method: 'POST',
@@ -1369,42 +1352,16 @@ function speakChappyVoice(text, callback, replyShownAt) {
         });
         const data = await response.json();
         if (!response.ok) {
-          output.textContent = 'テスト結果：エラー（HTTP ' + response.status + '）\\n' +
-            (data.error || '詳細を確認できませんでした') +
-            (data.detail ? '\\n詳細：' + data.detail : '') +
-            (data.diagnostics ? '\\n診断情報：' +
-              '\\n終了理由：' + (data.diagnostics.finishReason ?? '不明') +
-              '\\n生成トークン数：' + (data.diagnostics.completionTokens ?? '不明') +
-              '\\n回答文字数：' + (data.diagnostics.responseTextLength ?? '不明') : '') +
-            '\\n\\n抽出・保存は完了していないよ。';
+          console.warn('[記憶抽出] HTTP ' + response.status + '。今回は保存されていません。', data.error || '');
           return;
         }
         const savedCandidates = Number(data.savedCandidates || 0);
         await refreshMemoryCandidates();
-        if (!automatic) {
-          output.textContent =
-            '対象：このページでの実際の会話（' + conversationSlice.length + '発言・返答）\\n' +
-            'テスト結果：' + (data.modelCalled ? 'GLM呼び出し成功' : 'GLM未呼び出し') + '\\n' +
-            'モデル：' + (data.model || '不明') + '\\n' +
-            '固定ルール：' + (data.contextCounts?.fixedRules ?? '不明') + '件\\n' +
-            'チャッピープロフィール：' + (data.contextCounts?.chappyProfile ?? '不明') + '件\\n' +
-            'お母さんの既存記憶：' + (data.contextCounts?.memories ?? '不明') + '件\\n' +
-            '開発用D1に新しく保存した候補：' + savedCandidates + '件\\n' +
-            '候補は管理画面と次回以降の会話で共有されるよ。\\n\\n' +
-            'GLMの抽出結果：\\n' + (data.resultText || '結果テキストがありません');
-        } else {
-          console.log('[記憶抽出] 完了。開発用D1に新規候補 ' + savedCandidates + '件を保存。');
-        }
+        console.log('[記憶抽出] 完了。新しい記憶候補 ' + savedCandidates + '件を保存しました。');
       } catch (error) {
-        if (!automatic) output.textContent = '処理結果を確認できなかったよ：' + (error.message || error) + '\\n保存状態は管理画面で確認してね。';
-        else console.warn('[記憶抽出] 失敗。自動再試行なし:', error.message || error);
+        console.warn('[記憶抽出] 失敗。自動再試行はしません:', error.message || error);
       } finally {
         extractionInFlight = false;
-        if (!automatic) {
-          button.disabled = false;
-          button.textContent = 'もう一度抽出する';
-        }
-        // 抽出中に新しい会話が追加されていた場合、その新しい分だけを後で処理する。
         if (extractionConversation.length > lastExtractedConversationLength) {
           scheduleMemoryExtraction();
         }
