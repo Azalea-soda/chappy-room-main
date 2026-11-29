@@ -45,6 +45,17 @@
     .record-actions button, .record-actions select { width: 100%; min-width: 0; margin: 0; padding: 10px 6px; font-size: .9rem; }
     .record-actions select { border: 1px solid #cdbda9; background: #fff; color: inherit; border-radius: 9px; }
     .record-summary { background: #fffdf9; border: 1px solid #eadcc9; border-radius: 10px; padding: 10px 12px; margin: 12px 0; line-height: 1.8; }
+    .candidate-toggle {
+      width: 100%; margin: 0; padding: 11px 13px; text-align: left;
+      background: #fffdf9; color: #554638; border: 1px solid #eadcc9;
+      border-radius: 10px; font-weight: 700; line-height: 1.5;
+    }
+    .candidate-toggle[aria-expanded="true"] { border-radius: 10px 10px 0 0; }
+    .candidate-details {
+      padding: 12px; border: 1px solid #eadcc9; border-top: 0;
+      border-radius: 0 0 10px 10px; background: #fffdf9;
+    }
+    .candidate-details .record-content { margin: 8px 0; }
     .password-row { display: flex; gap: 8px; align-items: stretch; }
     .password-row input { flex: 1; min-width: 0; }
     .password-row button { width: auto; min-width: 76px; margin: 0; padding: 8px 12px; }
@@ -211,20 +222,43 @@
       pendingCandidatesEl.append(empty);
       return;
     }
-    pending.forEach((candidate, index) => {
+    pending.forEach((candidate) => {
       const card = document.createElement('article');
       card.className = 'record';
+
+      const titleText = (candidate.content || candidate.drawer_name || candidate.category || '内容未設定')
+        .replace(/\\s+/g, ' ').trim();
+      const title = document.createElement('button');
+      title.type = 'button';
+      title.className = 'candidate-toggle';
+      title.textContent = '▶ ' + (titleText.length > 55 ? titleText.slice(0, 55) + '…' : titleText);
+      title.setAttribute('aria-expanded', 'false');
+
+      const details = document.createElement('div');
+      details.className = 'candidate-details';
+      details.hidden = true;
+      title.addEventListener('click', () => {
+        const opening = details.hidden;
+        details.hidden = !opening;
+        title.textContent = (opening ? '▼ ' : '▶ ') +
+          (titleText.length > 55 ? titleText.slice(0, 55) + '…' : titleText);
+        title.setAttribute('aria-expanded', String(opening));
+      });
+
       const meta = document.createElement('div');
       meta.className = 'record-meta';
       const typeNames = { new: '新規', add: '既存記憶へ追加', correction: '訂正候補', duplicate: '重複候補', confirm: '再確認候補' };
       meta.textContent = (typeNames[candidate.type] || candidate.type) + ' ／ ' +
         (candidate.category || '') + ' ／ ' + (candidate.drawer_name || '');
+
       const body = document.createElement('p');
       body.className = 'record-content';
       body.textContent = candidate.content || '';
+
       const reason = document.createElement('p');
       reason.className = 'muted';
       reason.textContent = candidate.reason || '';
+
       const actions = document.createElement('div');
       actions.className = 'record-actions';
       const approve = makeButton(
@@ -241,7 +275,8 @@
         } catch (error) { setMessage(error.message); }
       });
       actions.append(approve, reject);
-      card.append(meta, body, reason, actions);
+      details.append(meta, body, reason, actions);
+      card.append(title, details);
       pendingCandidatesEl.append(card);
     });
   }
