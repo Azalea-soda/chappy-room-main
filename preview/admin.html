@@ -487,7 +487,9 @@
   });
 
   cancelEditButton.addEventListener('click', resetForm);
-  document.getElementById('refreshButton').addEventListener('click', () => loadRecords().catch(e => setMessage(e.message)));
+  document.getElementById('refreshButton').addEventListener('click', () =>
+    Promise.all([loadRecords(), loadPendingCandidates()]).catch(e => setMessage(e.message))
+  );
   document.getElementById('logoutButton').addEventListener('click', async () => {
     let serverRevoked = !adminToken;
     let revokeError = '';
