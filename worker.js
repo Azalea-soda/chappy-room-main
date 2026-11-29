@@ -162,6 +162,32 @@ export default {
         return json({ success: true });
       }
 
+      if (path === "/admin/memory-candidates") {
+        if (!(await requireAdmin())) return json({ error: "管理者認証の有効期限が切れています" }, 401);
+        if (body.action === "list") {
+          const result = await env.DB.prepare(
+            "SELECT id, type, category, drawer_name, content, target_id, reason, created_at, status FROM memory_candidates WHERE status = 'new' ORDER BY created_at DESC LIMIT 200"
+          ).all();
+          return json({ success: true, candidates: result.results || [] });
+        }
+        if (body.action === "status") {
+          if (!validText(body.id, 100) || !["registered", "reviewed", "ignored"].includes(body.status)) {
+            return json({ error: "候補IDまたは状態が正しくありません" }, 400);
+          }
+          const result = await env.DB.prepare("UPDATE memory_candidates SET status = ? WHERE id = ?")
+            .bind(body.status, body.id).run();
+          if ((result.meta?.changes ?? 0) < 1) return json({ error: "候補が見つかりません" }, 404);
+          return json({ success: true });
+        }
+        if (body.action === "delete") {
+          if (!validText(body.id, 100)) return json({ error: "候補IDが正しくありません" }, 400);
+          const result = await env.DB.prepare("DELETE FROM memory_candidates WHERE id = ?").bind(body.id).run();
+          if ((result.meta?.changes ?? 0) < 1) return json({ error: "候補が見つかりません" }, 404);
+          return json({ success: true });
+        }
+        return json({ error: "不明な操作です" }, 400);
+      }
+
       if (path === "/admin/records") {
         if (!(await requireAdmin())) {
           return json({ error: "管理者認証の有効期限が切れています" }, 401);
@@ -301,6 +327,13 @@ export default {
 
       if (!(await requireDevice())) {
         return json({ error: "端末認証に失敗しました" }, 401);
+      }
+
+      if (path === "/memory-candidates") {
+        const result = await env.DB.prepare(
+          "SELECT id, type, category, drawer_name, content, target_id, reason, created_at FROM memory_candidates WHERE status = 'new' ORDER BY created_at DESC LIMIT 100"
+        ).all();
+        return json({ success: true, candidates: result.results || [] });
       }
 
       const handleRecords = async (table, series, resultKey) => {
@@ -498,12 +531,30 @@ export default {
                 contextCounts: { fixedRules: fixedRules.length, chappyProfile: chappyProfile.length, memories: memories.length }
               }, 502);
             }
+            const allowedTypes = new Set(["new", "add", "correction", "duplicate", "confirm"]);
+            let savedCandidates = 0;
+            for (const candidate of parsedResult.candidates.slice(0, 30)) {
+              if (!candidate || !allowedTypes.has(candidate.type) ||
+                  !validText(candidate.category, 100) || !validText(candidate.drawer_name, 200) ||
+                  !validText(candidate.content, 5000) || /ここに|未設定|仮の|placeholder/i.test(candidate.drawer_name)) continue;
+              const targetId = validText(candidate.target_id, 100) ? candidate.target_id : null;
+              const reason = typeof candidate.reason === "string" ? candidate.reason.slice(0, 500) : "";
+              const fingerprintSource = JSON.stringify([candidate.type, candidate.category.trim(), candidate.drawer_name.trim(), candidate.content.trim(), targetId]);
+              const fingerprintBytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(fingerprintSource));
+              const fingerprint = Array.from(new Uint8Array(fingerprintBytes)).map(b => b.toString(16).padStart(2, "0")).join("");
+              const result = await env.DB.prepare(
+                "INSERT OR IGNORE INTO memory_candidates (id, fingerprint, type, category, drawer_name, content, target_id, reason, created_at, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'new')"
+              ).bind(crypto.randomUUID(), fingerprint, candidate.type, candidate.category.trim(), candidate.drawer_name.trim(),
+                candidate.content.trim(), targetId, reason, now()).run();
+              savedCandidates += result.meta?.changes ?? 0;
+            }
             return json({
               success: true,
-              previewOnly: true,
+              previewOnly: false,
               model: "@cf/zai-org/glm-4.7-flash",
               modelCalled: true,
-              d1WritePerformed: false,
+              d1WritePerformed: true,
+              savedCandidates,
               contextCounts: { fixedRules: fixedRules.length, chappyProfile: chappyProfile.length, memories: memories.length },
               resultText
             });
