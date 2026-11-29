@@ -1343,7 +1343,7 @@ function speakChappyVoice(text, callback, replyShownAt) {
       }, 45000);
     }
 
-    // 実際のマイク会話をGLMに渡す。候補はこの端末に一時保管し、D1には書き込まない。
+    // 実際のマイク会話をGLMに渡し、候補はWorker経由で開発用D1へ保存する。
     async function runMemoryExtractionTest(automatic = false) {
       const button = document.getElementById('memory-test-button');
       const output = document.getElementById('memory-test-result');
@@ -1403,14 +1403,7 @@ function speakChappyVoice(text, callback, replyShownAt) {
             '\\n\\nD1への保存：なし';
           return;
         }
-        let parsed = null;
-        try {
-          const text = String(data.resultText || '');
-          const first = text.indexOf('{');
-          const last = text.lastIndexOf('}');
-          if (first >= 0 && last > first) parsed = JSON.parse(text.slice(first, last + 1));
-        } catch (error) {}
-        const addedCandidates = savePendingMemoryCandidates(parsed?.candidates || []);
+        const savedCandidates = Number(data.savedCandidates || 0);
         if (!automatic) {
           output.textContent =
             '対象：このページでの実際の会話（' + conversationSlice.length + '発言・返答）\\n' +
@@ -1419,11 +1412,11 @@ function speakChappyVoice(text, callback, replyShownAt) {
             '固定ルール：' + (data.contextCounts?.fixedRules ?? '不明') + '件\\n' +
             'チャッピープロフィール：' + (data.contextCounts?.chappyProfile ?? '不明') + '件\\n' +
             'お母さんの既存記憶：' + (data.contextCounts?.memories ?? '不明') + '件\\n' +
-            '候補として端末に保管：' + addedCandidates + '件\\n' +
-            'D1への保存：なし（保存していない）\\n\\n' +
+            '開発用D1に新しく保存した候補：' + savedCandidates + '件\\n' +
+            '候補は管理画面と次回以降の会話で共有されるよ。\\n\\n' +
             'GLMの抽出結果：\\n' + (data.resultText || '結果テキストがありません');
         } else {
-          console.log('[記憶抽出] 完了。新規候補 ' + addedCandidates + '件。D1保存なし。');
+          console.log('[記憶抽出] 完了。開発用D1に新規候補 ' + savedCandidates + '件を保存。');
         }
       } catch (error) {
         if (!automatic) output.textContent = '通信エラー：' + (error.message || error) + '\\nD1への保存：なし';
