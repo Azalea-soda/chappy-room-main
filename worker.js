@@ -400,7 +400,7 @@ export default {
           return json({ error: "記憶抽出の対象となる会話文がありません（12,000文字以内）" }, 400);
         }
 
-        const [rulesResult, profileResult, memoriesResult] = await Promise.all([
+        const [rulesResult, profileResult, memoriesResult, candidatesResult] = await Promise.all([
           env.DB.prepare(
             "SELECT id, category, content FROM fixed_rules WHERE status = '継続中' ORDER BY created_at ASC"
           ).all(),
@@ -409,11 +409,15 @@ export default {
           ).all(),
           env.DB.prepare(
             "SELECT id, category, drawer_name, content FROM mother_memories WHERE status = '継続中' ORDER BY category ASC, drawer_name ASC, created_at ASC"
+          ).all(),
+          env.DB.prepare(
+            "SELECT id, type, category, drawer_name, content, target_id FROM memory_candidates WHERE status = 'new' ORDER BY created_at DESC LIMIT 100"
           ).all()
         ]);
         const fixedRules = rulesResult.results || [];
         const chappyProfile = profileResult.results || [];
         const memories = memoriesResult.results || [];
+        const existingCandidates = candidatesResult.results || [];
 
         const systemPrompt = [
           "あなたは会話内容から、お母さんについて長く役立つ記憶候補を抽出する補助AIです。",
@@ -429,7 +433,7 @@ export default {
           "記憶候補のcontentには、会話で確認できる事実だけを簡潔に記載してください。チャッピーの発言や質問を、お母さん自身の経験・気持ちとして登録してはいけません。",
           "雑談の一時的な内容、チャッピーの発言、音声認識の誤りと疑われる語句を事実として登録しないでください。",
           "出力はJSONのみ。形式は {\"candidates\":[{\"type\":\"new|add|correction|duplicate|confirm\",\"category\":\"D1固定ルールに沿った大分類（旧名称「大切な思い出・出来事」は「出来事・思い出」）\",\"drawer_name\":\"既存または内容に即した具体的な引き出し名\",\"content\":\"会話で確認できる事実のみ。気持ちは本人が話した場合だけ\",\"target_id\":null,\"reason\":\"短い判断理由\"}]}。該当なしなら {\"candidates\":[]}。",
-          "まだ保存処理は行いません。候補を提案するだけです。"
+          "候補はこの後、開発用D1に自動保存されます。正式な記憶への登録とは区別してください。"
         ].join("\n");
 
         const userPrompt = [
@@ -439,6 +443,9 @@ export default {
           JSON.stringify(chappyProfile),
           "【お母さんについての既存記憶】",
           JSON.stringify(memories),
+          "【まだ正式登録前の既存候補】",
+          JSON.stringify(existingCandidates),
+          "これらの候補とも照合し、同じ内容を新しい候補として重複保存しないでください。既存候補と同じ内容なら新しい候補にせず、明確な訂正なら既存候補のIDをtarget_idに入れてください。",
           "【今回のお母さんの会話】",
           body.conversation
         ].join("\n\n");
