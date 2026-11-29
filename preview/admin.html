@@ -227,11 +227,12 @@
       reason.textContent = candidate.reason || '';
       const actions = document.createElement('div');
       actions.className = 'record-actions';
-      const approve = makeButton(candidate.type === 'new' ? '正式な記憶に追加' :
-        candidate.type === 'add' ? '既存記憶に追記' :
-        candidate.type === 'correction' ? '既存の記憶を修正' : '確認済みにする', '', async () => {
-          await approveCandidate(candidate);
-        });
+      const approve = makeButton(
+        ['new', 'add', 'correction'].includes(candidate.type)
+          ? (candidate.type === 'new' ? '正式な記憶に追加' : candidate.type === 'add' ? '既存記憶に追記' : '既存の記憶を修正')
+          : '確認済みにする',
+        '', async () => { await approveCandidate(candidate); }
+      );
       const reject = makeButton('候補を閉じる', 'secondary', async () => {
         try {
           await api('/admin/memory-candidates', { action: 'status', id: candidate.id, status: 'ignored' });
@@ -245,8 +246,16 @@
     });
   }
   async function approveCandidate(candidate) {
+    if (!['new', 'add', 'correction'].includes(candidate.type)) {
+      try {
+        await api('/admin/memory-candidates', { action: 'status', id: candidate.id, status: 'reviewed' });
+        await loadPendingCandidates();
+        setMessage('候補を確認済みにしたよ。正式な記憶は変更していないよ。');
+      } catch (error) { setMessage(error.message); }
+      return;
+    }
     if (activeRoom !== 'mother_memories') {
-      setMessage('会話の記憶候補を保存するには「M：お母さん」タブを選んでね。');
+      setMessage('正式な記憶に登録するには「M：お母さん」タブを選んでね。');
       return;
     }
     try {
