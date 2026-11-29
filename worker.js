@@ -42,6 +42,14 @@ export default {
       const validText = (v, max = 10000) =>
         typeof v === "string" && v.trim().length > 0 && v.length <= max;
       const validStatus = (v) => ["継続中", "終了", "取り消し"].includes(v);
+      const ensureMemoryCandidateStore = async () => {
+        await env.DB.prepare(
+          "CREATE TABLE IF NOT EXISTS memory_candidates (id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL UNIQUE, type TEXT NOT NULL, category TEXT NOT NULL, drawer_name TEXT NOT NULL, content TEXT NOT NULL, target_id TEXT, reason TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'new')"
+        ).run();
+        await env.DB.prepare(
+          "CREATE INDEX IF NOT EXISTS idx_memory_candidates_status_created ON memory_candidates (status, created_at DESC)"
+        ).run();
+      };
       const hashToken = async (token) => {
         const bytes = new TextEncoder().encode(token);
         const hash = await crypto.subtle.digest("SHA-256", bytes);
@@ -163,6 +171,7 @@ export default {
       }
 
       if (path === "/admin/memory-candidates") {
+        await ensureMemoryCandidateStore();
         if (!(await requireAdmin())) return json({ error: "管理者認証の有効期限が切れています" }, 401);
         if (body.action === "list") {
           const result = await env.DB.prepare(
@@ -330,6 +339,7 @@ export default {
       }
 
       if (path === "/memory-candidates") {
+        await ensureMemoryCandidateStore();
         const result = await env.DB.prepare(
           "SELECT id, type, category, drawer_name, content, target_id, reason, created_at FROM memory_candidates WHERE status = 'new' ORDER BY created_at DESC LIMIT 100"
         ).all();
@@ -434,6 +444,7 @@ export default {
         ].join("\n\n");
 
         if (runModel) {
+          await ensureMemoryCandidateStore();
           if (!env.AI || typeof env.AI.run !== "function") {
             return json({ error: "Workers AI binding（AI）が利用できません。推論は実行していません", modelCalled: false, d1WritePerformed: false }, 503);
           }
