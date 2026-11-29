@@ -100,7 +100,7 @@
 
     <section class="panel">
       <h2>会話から届いた記憶候補</h2>
-      <p class="muted">会話中に自動抽出された候補だよ。ここで確認して承認するまでD1には保存されないよ。</p>
+      <p class="muted">会話から自動抽出され、開発用D1に蓄積された候補だよ。候補もチャッピーとの会話に活用されるよ。内容を確認して、必要なら正式な記憶に追加できるよ。</p>
       <div id="pendingCandidates"></div>
     </section>
 
@@ -195,14 +195,14 @@
     }
     return data;
   }
-  function readPendingCandidates() {
-    try {
-      const value = JSON.parse(localStorage.getItem(PENDING_KEY) || '[]');
-      return Array.isArray(value) ? value : [];
-    } catch (error) { return []; }
+  let pendingCandidates = [];
+  async function loadPendingCandidates() {
+    const data = await api('/admin/memory-candidates', { action: 'list' });
+    pendingCandidates = Array.isArray(data.candidates) ? data.candidates : [];
+    renderPendingCandidates();
   }
   function renderPendingCandidates() {
-    const pending = readPendingCandidates();
+    const pending = pendingCandidates;
     pendingCandidatesEl.replaceChildren();
     if (!pending.length) {
       const empty = document.createElement('p');
@@ -227,24 +227,24 @@
       reason.textContent = candidate.reason || '';
       const actions = document.createElement('div');
       actions.className = 'record-actions';
-      const approve = makeButton(candidate.type === 'new' ? '新しい記憶として保存' :
+      const approve = makeButton(candidate.type === 'new' ? '正式な記憶に追加' :
         candidate.type === 'add' ? '既存記憶に追記' :
-        candidate.type === 'correction' ? '訂正内容に更新' : '確認済みにする', '', async () => {
-          await approveCandidate(index, candidate);
+        candidate.type === 'correction' ? '既存の記憶を修正' : '確認済みにする', '', async () => {
+          await approveCandidate(candidate);
         });
-      const reject = makeButton('候補を却下', 'secondary', () => {
-        const latest = readPendingCandidates();
-        latest.splice(index, 1);
-        localStorage.setItem(PENDING_KEY, JSON.stringify(latest));
-        renderPendingCandidates();
-        setMessage('候補を却下したよ。D1の記録は変更していないよ。');
+      const reject = makeButton('候補を閉じる', 'secondary', async () => {
+        try {
+          await api('/admin/memory-candidates', { action: 'status', id: candidate.id, status: 'ignored' });
+          await loadPendingCandidates();
+          setMessage('候補を一覧から閉じたよ。正式な記憶は変更していないよ。');
+        } catch (error) { setMessage(error.message); }
       });
       actions.append(approve, reject);
       card.append(meta, body, reason, actions);
       pendingCandidatesEl.append(card);
     });
   }
-  async function approveCandidate(index, candidate) {
+  async function approveCandidate(candidate) {
     if (activeRoom !== 'mother_memories') {
       setMessage('会話の記憶候補を保存するには「M：お母さん」タブを選んでね。');
       return;
@@ -276,12 +276,10 @@
         setMessage('この候補は自動保存の対象外だよ。確認してから候補を閉じてね。');
         return;
       }
-      const latest = readPendingCandidates();
-      latest.splice(index, 1);
-      localStorage.setItem(PENDING_KEY, JSON.stringify(latest));
-      renderPendingCandidates();
+      await api('/admin/memory-candidates', { action: 'status', id: candidate.id, status: 'registered' });
+      await loadPendingCandidates();
       await loadRecords();
-      setMessage('承認した記憶を開発用D1に保存したよ。');
+      setMessage('正式な記憶に登録したよ。');
     } catch (error) { setMessage(error.message); }
   }
 
@@ -449,7 +447,7 @@
       sessionStorage.setItem(TOKEN_KEY, adminToken);
       passwordInput.value = '';
       showManager();
-      await loadRecords();
+      await Promise.all([loadRecords(), loadPendingCandidates()]);
     } catch (error) {
       setMessage(error.message);
     } finally {
@@ -511,14 +509,9 @@
     });
   });
 
-  renderPendingCandidates();
-  window.addEventListener('storage', (event) => {
-    if (event.key === PENDING_KEY) renderPendingCandidates();
-  });
   if (adminToken) {
     showManager();
-    renderPendingCandidates();
-    loadRecords().catch(error => setMessage(error.message));
+    Promise.all([loadRecords(), loadPendingCandidates()]).catch(error => setMessage(error.message));
   }
 })();
 </script>
