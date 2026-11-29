@@ -396,6 +396,8 @@ export default {
       // Memory extraction prompt preview only. This route does not call Workers AI or write to D1.
       if (path === "/memory-extract-preview" || path === "/memory-extract-test") {
         const runModel = path === "/memory-extract-test";
+        // Candidate storage must exist before the context SELECT below.
+        await ensureMemoryCandidateStore();
         if (!validText(body.conversation, 12000)) {
           return json({ error: "記憶抽出の対象となる会話文がありません（12,000文字以内）" }, 400);
         }
@@ -423,7 +425,8 @@ export default {
           "あなたは会話内容から、お母さんについて長く役立つ記憶候補を抽出する補助AIです。",
           "最優先ルール：会話の文脈と本人の気持ち・感情を大切にし、推測で事実を補わないこと。",
           "以下のD1固定ルールと既存記憶を判断基準として必ず確認してください。大分類は固定ルールに沿って選び、勝手に別の大分類を増やさないでください。旧名称「大切な思い出・出来事」は新名称「出来事・思い出」として扱ってください。",
-          "既存記憶と照合し、候補を new（新規）, add（既存記憶への追加）, correction（訂正・更新）, duplicate（重複）, confirm（既存内容の再確認）に分類してください。",
+          "既存記憶と未登録候補の両方を照合し、候補を new（新規）, add（既存記憶への追加）, correction（訂正・更新）, duplicate（重複）, confirm（既存内容の再確認）に分類してください。",
+          "addまたはcorrectionでは、必ず対象となる既存mother_memoriesのIDをtarget_idに設定してください。対象IDを特定できない場合は無理にadd/correctionにせず、確認候補にしてください。新規候補newのtarget_idはnullです。",
           "訂正では最新の本人の明確な発言を優先し、古い記憶を黙って消さず、どの記録をどう更新する候補か示してください。",
           "日常の小さな出来事も、あとで会話のきっかけになる内容なら記憶候補にしてください。特別に重要な出来事だけに限定しないでください。",
           "出来事そのものと、お母さんの気持ち・感想は分けて判断してください。お母さんが実際に話していない気持ち・感想・理由・評価を推測して作ってはいけません。",
