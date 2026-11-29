@@ -1606,6 +1606,37 @@ $body='{"query":"{ viewer { accounts { accountTag aiInferenceAdaptiveGroups(filt
 - お姉さん：管理者用ページ（admin.html）へアクセス → 管理者パスワードでログイン → 記憶候補・登録済みデータを確認／管理。
 - 管理者用入口や開発テスト機能を、お母さんの会話画面に表示しない。
 
+## 2026-11-29 GitHub Pages公開準備・母画面整理
+
+### 今回変更した内容（すべて memory-admin-v1 のみ）
+- `preview/index.html`
+  - GitHub Pages のプロジェクトURL配下でも画像が表示されるよう、背景・チャッピー画像・はなまる画像・マイク画像の参照を相対パスに変更。
+  - 最初の案内を「何か話しかけてにゃ👣」に変更。
+  - 会話画面に存在しないテスト用ボタン／結果欄を参照していた自動記憶抽出処理を修正。画面出力要素へのアクセスをなくし、抽出結果はコンソールへ記録する。会話がひと段落した後の自動抽出、失敗時の自動再試行なし、会話・音声応答を待たせない方針は維持。
+  - 旧テストUIのDOM IDと関数名が残っていないことをソース上で確認。
+- `preview/setup.html`
+  - 「開発用」「開発環境専用」の表記を除き、初回の端末登録ページとして案内を整理。登録後はホーム画面アイコンから会話ページを直接開く説明に変更。
+- `worker.js`
+  - 管理APIの接続元として、従来のCloudflare Pagesと `https://azalea-soda.github.io` を許可するよう変更。その他の接続元は引き続き拒否。
+- `.github/workflows/pages-deploy.yml`
+  - `memory-admin-v1` の `preview/` を GitHub Pages に公開するActionsワークフローを追加。mainブランチへのマージは不要。
+
+### 今回のコミット
+- index.html: `8de6defcedbfa4d4e3cd11691509130e04d63c10`
+- setup.html: `d5f1668c27c089207a0574e2e9ef4156dc834071`
+- worker.js: `654173a27b96a3464e1140adad99a728f504d578`
+- Pages workflow: `e7da629eeb6e4d1a07afb6f1ed25f4ea04d2209d`
+
+### 未実施・必ず確認すること
+- GitHub Pages の公開元設定はまだ変更していない。現在の `main / root` 設定を、内容確認とユーザー操作の後に GitHub Actions へ切り替える必要がある。切り替え前のため、GitHub Pages URLへの公開・動作確認はまだ未完了。
+- Worker変更はGitHub上のソースのみ。Cloudflareの `chappy-memory-admin-test` Workerへはまだデプロイしていない。管理画面をGitHub Pagesから使う前に、この開発Workerへの反映と疎通確認が必要。production Worker / D1には触れていない。
+- 重要な認証仕様の不一致を発見：現状のWorkerでは、管理者ログイン `/admin/login` と初回端末登録 `/enroll` の両方が同じ `env.CHAPPY_ADMIN_PASSWORD` を検証している。画面上の役割は別でも、パスワード自体は現状同一。お姉さんが望む「お母さんの初回端末登録用」と「お姉さんの管理者用」を別パスワードにするには、別々のWorker secretと検証処理へ変更する必要がある。まだ変更していないため、母の登録パスワードを管理者パスワードと別物だと案内しないこと。
+- Pages公開後、スマートフォンで初回登録→ホーム画面アイコン作成→アイコンから会話ページを直接起動→再起動後も登録が維持されることを実機確認する。登録トークンは同一オリジンのlocalStorageに保存されるため、Cloudflare Pagesで登録したトークンはGitHub Pagesへ引き継がれない。
+- 4秒の壁、初回音声の遅さ、VOICEVOXのNotSupportedErrorは未解決のまま継続課題。
+
+### 現時点の確認範囲
+GitHub上の最新ソースを再取得し、相対画像パス、母画面の案内文、旧テストUI参照の除去、GitHub Pages origin許可、Pages workflowが `preview/` を対象にしていることを確認。実際のActions成功・Pages公開・Workerデプロイ・スマートフォン動作は未確認。
+
 # 最後に…
 
 (この「最後に」は必ず文末に固定。進捗はこの上に記入すること)
