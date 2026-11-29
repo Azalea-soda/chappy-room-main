@@ -1,12 +1,18 @@
 export default {
   async fetch(request, env) {
-    const allowedAdminOrigin = "https://chappy-memory-admin-test.pages.dev";
+    const allowedAdminOrigins = new Set([
+      "https://chappy-memory-admin-test.pages.dev",
+      "https://azalea-soda.github.io",
+    ]);
     const requestOrigin = request.headers.get("Origin") || "";
+    const adminCorsOrigin = allowedAdminOrigins.has(requestOrigin)
+      ? requestOrigin
+      : "https://chappy-memory-admin-test.pages.dev";
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, "") || "/";
     const isAdminRoute = path.startsWith("/admin/");
     const cors = {
-      "Access-Control-Allow-Origin": isAdminRoute ? allowedAdminOrigin : "*",
+      "Access-Control-Allow-Origin": isAdminRoute ? adminCorsOrigin : "*",
       "Access-Control-Allow-Methods": "POST, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type, Authorization",
       ...(isAdminRoute ? { "Vary": "Origin" } : {}),
@@ -18,8 +24,8 @@ export default {
     const json = (data, status = 200) =>
       new Response(JSON.stringify(data), { status, headers });
 
-    // Admin preflight and actual requests are restricted to the test Cloudflare Pages origin.
-    if (isAdminRoute && requestOrigin !== allowedAdminOrigin) {
+    // Admin preflight and actual requests are restricted to the known admin page origins.
+    if (isAdminRoute && !allowedAdminOrigins.has(requestOrigin)) {
       return new Response(
         request.method === "OPTIONS" ? null : JSON.stringify({ error: "管理画面の接続元が許可されていません" }),
         {
