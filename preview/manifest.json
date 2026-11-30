@@ -7,6 +7,12 @@
   "theme_color": "#fff8ee",
   "icons": [
     {
+      "src": "./chappy-icon-crop.svg?v=20261130-7",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
       "src": "./chappy_button.png?v=20261130-6",
       "sizes": "1024x1024",
       "type": "image/png",
