@@ -386,6 +386,7 @@
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       recognition = new SpeechRecognition();
       recognition.lang = 'ja-JP';
+      recognition.unspokenPunctuation = true;
       recognition.continuous = true;
       recognition.interimResults = false;
 
