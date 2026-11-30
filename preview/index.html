@@ -661,16 +661,20 @@
     // --- ストリーミング返答専用の音声キュー ---
     const speechPipelineControls = new Map();
 
+    // VOICEVOX Workerの500文字上限に余裕を持たせる。
+    const MAX_TTS_CHUNK_LENGTH = 450;
+
     function splitSpeechBuffer(buffer, flush = false) {
       const chunks = [];
       let rest = buffer;
       while (rest) {
-        // 「、」が短すぎるときは、その先の「。」なども探す。
+        // 1回の音声生成が長くなりすぎないよう、上限内で区切りを探す。
         const punctuationPattern = /[、。！？!?]/g;
+        const searchable = rest.slice(0, MAX_TTS_CHUNK_LENGTH);
         let punctuation;
         let chosenEnd = -1;
-        while ((punctuation = punctuationPattern.exec(rest)) !== null) {
-          const candidate = rest.slice(0, punctuation.index + 1).trim();
+        while ((punctuation = punctuationPattern.exec(searchable)) !== null) {
+          const candidate = searchable.slice(0, punctuation.index + 1).trim();
           if (/[。！？!?]/.test(punctuation[0]) || candidate.length >= 12) {
             chosenEnd = punctuation.index + 1;
             break;
@@ -695,6 +699,13 @@
             rest = rest.slice(bestCut).trimStart();
             continue;
           }
+        }
+
+        // 長い一文に句読点がない場合も、APIの文字数上限を超えないようにする。
+        if (rest.length > MAX_TTS_CHUNK_LENGTH) {
+          chunks.push(rest.slice(0, MAX_TTS_CHUNK_LENGTH).trim());
+          rest = rest.slice(MAX_TTS_CHUNK_LENGTH).trimStart();
+          continue;
         }
         break;
       }
@@ -931,6 +942,7 @@
         const replyBubble = addChappyBubble('');
         let accumulatedText = '';
         let speechBuffer = '';
+        let longSpeechMode = false;
         let firstTextAt = 0;
         // 音声側の失敗をすぐ捕まえ、AIの文章生成も早めに中断する。
         voicePipelineResult = speakChappyStream(requestGeneration).then(
@@ -951,22 +963,36 @@
           replyBubble.textContent += delta;
           scrollToBottom();
 
-          speechBuffer += delta;
-          const split = splitSpeechBuffer(speechBuffer, false);
-          split.chunks.forEach(chunk => queueSpeechChunk(requestGeneration, chunk));
-          speechBuffer = split.rest;
+          // 500文字以内の短い返答は、全文がそろってから1回だけ音声生成する。
+          // 500文字を超える長い返答だけ、従来どおり途中から分割生成する。
+          if (longSpeechMode) {
+            speechBuffer += delta;
+            const split = splitSpeechBuffer(speechBuffer, false);
+            split.chunks.forEach(chunk => queueSpeechChunk(requestGeneration, chunk));
+            speechBuffer = split.rest;
+          } else if (accumulatedText.length > 500) {
+            longSpeechMode = true;
+            speechBuffer = accumulatedText;
+            const split = splitSpeechBuffer(speechBuffer, false);
+            split.chunks.forEach(chunk => queueSpeechChunk(requestGeneration, chunk));
+            speechBuffer = split.rest;
+          }
         });
 
         if (requestGeneration !== responseGeneration) return;
         currentAIAbortController = null;
 
-        if (speechBuffer.trim()) {
+        if (!accumulatedText.trim()) throw new Error('チャッピーの返答テキストが空でした');
+
+        if (!longSpeechMode) {
+          // 短い返答は全文を1つのリクエストにまとめる。
+          queueSpeechChunk(requestGeneration, accumulatedText.trim());
+        } else if (speechBuffer.trim()) {
+          // 長い返答は残りを最後に送る。
           const finalSplit = splitSpeechBuffer(speechBuffer, true);
           finalSplit.chunks.forEach(chunk => queueSpeechChunk(requestGeneration, chunk));
           speechBuffer = '';
         }
-
-        if (!accumulatedText.trim()) throw new Error('チャッピーの返答テキストが空でした');
 
         incrementCount();
         console.log('[計測] ストリーミング返答の全文受信');
