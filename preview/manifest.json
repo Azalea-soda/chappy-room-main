@@ -7,7 +7,7 @@
   "theme_color": "#fff8ee",
   "icons": [
     {
-      "src": "./chappy-icon-96.jpg",
+      "src": "./chappy-icon-96.jpg?v=20261130-2",
       "sizes": "96x96",
       "type": "image/jpeg",
       "purpose": "any"
