@@ -7,8 +7,8 @@
   "theme_color": "#fff8ee",
   "icons": [
     {
-      "src": "./chappy-icon-192.png?v=20261130-5",
-      "sizes": "192x192",
+      "src": "./chappy_button.png?v=20261130-6",
+      "sizes": "1024x1024",
       "type": "image/png",
       "purpose": "any"
     }
