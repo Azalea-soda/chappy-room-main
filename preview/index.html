@@ -412,13 +412,23 @@
                 text: recognizedText,
                 confidence: recognitionResult.confidence
               });
+              // 調査用：ブラウザが返した候補数と設定値を記録する。
+              console.warn('[音声認識調査] 候補数チェック:', {
+                resultLength: event.results[i].length,
+                requestedMaxAlternatives: recognition.maxAlternatives,
+                recognitionLanguage: recognition.lang
+              });
               // 調査用：認識サービスが返した代替候補も記録する。候補の選択・会話内容は変更しない。
-              const alternatives = Array.from(event.results[i]).map((alternative, index) => ({
-                index: index + 1,
-                text: alternative.transcript.trim(),
-                confidence: alternative.confidence
-              }));
-              console.info('[音声認識調査] 複数候補:', alternatives);
+              try {
+                const alternatives = Array.from(event.results[i]).map((alternative, index) => ({
+                  index: index + 1,
+                  text: alternative.transcript.trim(),
+                  confidence: alternative.confidence
+                }));
+                console.warn('[音声認識調査] 複数候補:', alternatives);
+              } catch (error) {
+                console.error('[音声認識調査] 候補ログ取得失敗:', error);
+              }
               sessionUserTexts.push(recognizedText);
               addUserBubble(recognizedText);
             }
