@@ -402,8 +402,14 @@
       recognition.onresult = (event) => {
         for (let i = event.resultIndex; i < event.results.length; ++i) {
           if (event.results[i].isFinal) {
-            const recognizedText = event.results[i][0].transcript.trim();
+            const recognitionResult = event.results[i][0];
+            const recognizedText = recognitionResult.transcript.trim();
             if (recognizedText !== '') {
+              // 一時的な調査記録：音声認識が返した文字列と信頼度を確認する。
+              console.info('[音声認識調査] 認識結果:', {
+                text: recognizedText,
+                confidence: recognitionResult.confidence
+              });
               sessionUserTexts.push(recognizedText);
               addUserBubble(recognizedText);
             }
@@ -536,6 +542,9 @@
       finishTimer = null;
 
       const fullTalk = sessionUserTexts.join(' ').trim();
+
+      // 一時的な調査記録：認識結果を結合し、AIへ送る直前の文章を確認する。
+      console.info('[音声認識調査] AIへ送信する全文:', fullTalk);
 
       if (!fullTalk) {
         currentState = 'speaking';
