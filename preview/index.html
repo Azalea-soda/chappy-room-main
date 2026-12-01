@@ -701,7 +701,15 @@
           }
         }
 
-        // 長い一文に句読点がない場合も、APIの文字数上限を超えないようにする。
+        // 句読点や自然な語尾がまだ届かなくても、短いまとまりで先行して音声生成する。
+        // 1文字ずつ送らず、最大32文字ほど蓄積してから区切る。
+        if (rest.length >= 32) {
+          chunks.push(rest.slice(0, 32).trim());
+          rest = rest.slice(32).trimStart();
+          continue;
+        }
+
+        // VOICEVOX Workerの文字数上限を超えないようにする。
         if (rest.length > MAX_TTS_CHUNK_LENGTH) {
           chunks.push(rest.slice(0, MAX_TTS_CHUNK_LENGTH).trim());
           rest = rest.slice(MAX_TTS_CHUNK_LENGTH).trimStart();
@@ -942,7 +950,6 @@
         const replyBubble = addChappyBubble('');
         let accumulatedText = '';
         let speechBuffer = '';
-        let longSpeechMode = false;
         let firstTextAt = 0;
         // 音声側の失敗をすぐ捕まえ、AIの文章生成も早めに中断する。
         voicePipelineResult = speakChappyStream(requestGeneration).then(
@@ -963,20 +970,12 @@
           replyBubble.textContent += delta;
           scrollToBottom();
 
-          // 500文字以内の短い返答は、全文がそろってから1回だけ音声生成する。
-          // 500文字を超える長い返答だけ、従来どおり途中から分割生成する。
-          if (longSpeechMode) {
-            speechBuffer += delta;
-            const split = splitSpeechBuffer(speechBuffer, false);
-            split.chunks.forEach(chunk => queueSpeechChunk(requestGeneration, chunk));
-            speechBuffer = split.rest;
-          } else if (accumulatedText.length > 500) {
-            longSpeechMode = true;
-            speechBuffer = accumulatedText;
-            const split = splitSpeechBuffer(speechBuffer, false);
-            split.chunks.forEach(chunk => queueSpeechChunk(requestGeneration, chunk));
-            speechBuffer = split.rest;
-          }
+          // 短い返答も長い返答も、AIから届いた文章を逐次バッファへ追加する。
+          // 句読点・自然な語尾、または約32文字のまとまりができたら音声生成へ送る。
+          speechBuffer += delta;
+          const split = splitSpeechBuffer(speechBuffer, false);
+          split.chunks.forEach(chunk => queueSpeechChunk(requestGeneration, chunk));
+          speechBuffer = split.rest;
         });
 
         if (requestGeneration !== responseGeneration) return;
@@ -984,11 +983,8 @@
 
         if (!accumulatedText.trim()) throw new Error('チャッピーの返答テキストが空でした');
 
-        if (!longSpeechMode) {
-          // 短い返答は全文を1つのリクエストにまとめる。
-          queueSpeechChunk(requestGeneration, accumulatedText.trim());
-        } else if (speechBuffer.trim()) {
-          // 長い返答は残りを最後に送る。
+        // 最後に残った文章も送る。短い返答も全文待ちの1回生成には戻さない。
+        if (speechBuffer.trim()) {
           const finalSplit = splitSpeechBuffer(speechBuffer, true);
           finalSplit.chunks.forEach(chunk => queueSpeechChunk(requestGeneration, chunk));
           speechBuffer = '';
