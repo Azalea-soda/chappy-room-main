@@ -398,6 +398,8 @@
       recognition.unspokenPunctuation = true;
       recognition.continuous = true;
       recognition.interimResults = false;
+      // 調査用：認識候補を最大3つ取得する（会話には従来どおり第1候補を使用）。
+      recognition.maxAlternatives = 3;
 
       recognition.onresult = (event) => {
         for (let i = event.resultIndex; i < event.results.length; ++i) {
@@ -410,6 +412,13 @@
                 text: recognizedText,
                 confidence: recognitionResult.confidence
               });
+              // 調査用：認識サービスが返した代替候補も記録する。候補の選択・会話内容は変更しない。
+              const alternatives = Array.from(event.results[i]).map((alternative, index) => ({
+                index: index + 1,
+                text: alternative.transcript.trim(),
+                confidence: alternative.confidence
+              }));
+              console.info('[音声認識調査] 複数候補:', alternatives);
               sessionUserTexts.push(recognizedText);
               addUserBubble(recognizedText);
             }
