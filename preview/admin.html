@@ -29,19 +29,22 @@
     .record-meta { color: #786b5d; font-size: .84rem; line-height: 1.45; flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
     .record-edit-actions { display: flex; flex: 0 0 auto; flex-wrap: wrap; gap: 6px; }
     .record-body-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: start; margin-top: 3px; }
-    .record-content-wrap { position: relative; min-width: 0; }
-    .record-content { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; margin: 4px 0; }
-    .record-content.collapsed { max-height: calc(1.55em * 3); overflow: hidden; }
+    .record-content-wrap {
+      display: grid; grid-template-columns: minmax(0, 1fr) auto;
+      gap: 6px; align-items: center; min-width: 0;
+    }
+    .record-content { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; margin: 4px 0; min-width: 0; }
+    .record-content.collapsed {
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
     .record-content-toggle {
-      position: absolute; right: 0; bottom: 0; width: auto; height: 1.6em;
-      margin: 0; padding: 0 3px 0 15px; border: 0; border-radius: 0;
-      background: linear-gradient(to right, rgba(255,253,249,0), #fff8ee 35%);
-      color: #8d8174; font-size: .9rem; line-height: 1.6; font-weight: 700;
+      position: static; width: auto; height: auto; white-space: nowrap;
+      margin: 0; padding: 3px 4px; border: 0; border-radius: 0;
+      background: transparent; color: #8d8174; font-size: .85rem;
+      line-height: 1.5; font-weight: 700;
     }
-    .record-content-wrap.expanded .record-content-toggle {
-      position: static; display: block; margin-left: auto; padding: 0 3px;
-      background: transparent; height: auto;
-    }
+    .record-content-wrap.expanded { grid-template-columns: minmax(0, 1fr); }
+    .record-content-wrap.expanded .record-content-toggle { justify-self: end; }
     .record-state-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; }
     .record-actions button, .record-actions select, .record-edit-actions button, .record-state-actions button, .record-state-actions select {
       width: auto; min-width: 0; margin: 0; padding: 7px 9px; font-size: .83rem;
@@ -454,15 +457,15 @@
       const expandButton = document.createElement('button');
       expandButton.type = 'button';
       expandButton.className = 'record-content-toggle';
-      expandButton.textContent = '▶';
+      expandButton.textContent = '展開';
       expandButton.setAttribute('aria-label', '記録の全文を表示');
       expandButton.setAttribute('aria-expanded', 'false');
       expandButton.hidden = true;
       expandButton.addEventListener('click', () => {
         const isExpanded = contentWrap.classList.toggle('expanded');
         body.classList.toggle('collapsed', !isExpanded);
-        expandButton.textContent = isExpanded ? '▲' : '▶';
-        expandButton.setAttribute('aria-label', isExpanded ? '記録を閉じる' : '記録の全文を表示');
+        expandButton.textContent = isExpanded ? '閉じる' : '展開';
+        expandButton.setAttribute('aria-label', isExpanded ? '記録を一行表示に戻す' : '記録の全文を表示');
         expandButton.setAttribute('aria-expanded', String(isExpanded));
       });
       contentWrap.append(body, expandButton);
@@ -491,7 +494,7 @@
 
       card.append(head, bodyRow);
       recordsEl.append(card);
-      if (body.scrollHeight > body.clientHeight + 1) {
+      if (body.scrollWidth > body.clientWidth + 1) {
         expandButton.hidden = false;
       } else {
         body.classList.remove('collapsed');
