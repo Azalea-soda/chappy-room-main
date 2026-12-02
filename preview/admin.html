@@ -460,7 +460,7 @@
       expandButton.textContent = '展開';
       expandButton.setAttribute('aria-label', '記録の全文を表示');
       expandButton.setAttribute('aria-expanded', 'false');
-      expandButton.hidden = true;
+      expandButton.hidden = false;
       expandButton.addEventListener('click', () => {
         const isExpanded = contentWrap.classList.toggle('expanded');
         body.classList.toggle('collapsed', !isExpanded);
