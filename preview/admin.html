@@ -48,6 +48,20 @@
     }
     .record-state-actions select { border: 1px solid #cdbda9; background: #fff; color: inherit; border-radius: 9px; }
     .record-summary { background: transparent; border: 0; border-radius: 0; padding: 0; margin: 8px 0; line-height: 1.6; }
+    .input-suggestions { position: relative; }
+    .suggestion-list {
+      position: absolute; z-index: 20; top: 2px; left: 0; right: 0;
+      max-height: 220px; overflow-y: auto; padding: 5px;
+      background: #fff; border: 1px solid #cdbda9; border-radius: 10px;
+      box-shadow: 0 4px 12px rgba(70, 50, 30, .14);
+    }
+    .suggestion-list button {
+      display: block; width: 100%; margin: 0; padding: 11px 12px;
+      background: transparent; color: #554638; text-align: left;
+      font-size: 1rem; font-weight: 500; line-height: 1.4;
+      border-radius: 7px;
+    }
+    .suggestion-list button:focus, .suggestion-list button:hover { background: #f6eadb; }
     .candidate-card { padding: 8px 0; border-bottom: 1px solid #eadcc9; }
     .candidate-card:last-child { border-bottom: 0; }
     .candidate-card .record-content { margin: 5px 0; }
@@ -105,12 +119,12 @@
       <h2 id="formTitle">記憶を追加</h2>
       <form id="recordForm">
         <label for="category">ジャンル</label>
-        <input id="category" list="categoryOptions" maxlength="100" required title="このフィールドに入力" placeholder="このフィールドに入力">
-        <datalist id="categoryOptions"></datalist>
+        <input id="category" maxlength="100" required title="このフィールドに入力" placeholder="このフィールドに入力" autocomplete="off">
+        <div id="categorySuggestionList" class="suggestion-list" hidden></div>
         <div id="drawerField">
           <label for="drawerName">引き出し名</label>
-          <input id="drawerName" list="drawerOptions" maxlength="200" required title="このフィールドに入力" placeholder="このフィールドに入力">
-          <datalist id="drawerOptions"></datalist>
+          <input id="drawerName" maxlength="200" required title="このフィールドに入力" placeholder="このフィールドに入力" autocomplete="off">
+          <div id="drawerSuggestionList" class="suggestion-list" hidden></div>
         </div>
         <label for="content">内容</label>
         <textarea id="content" maxlength="10000" required placeholder="記憶する内容"></textarea>
@@ -156,10 +170,10 @@
   const message = document.getElementById('message');
   const recordForm = document.getElementById('recordForm');
   const categoryInput = document.getElementById('category');
-  const categoryOptions = document.getElementById('categoryOptions');
+  const categorySuggestionList = document.getElementById('categorySuggestionList');
   const drawerField = document.getElementById('drawerField');
   const drawerNameInput = document.getElementById('drawerName');
-  const drawerOptions = document.getElementById('drawerOptions');
+  const drawerSuggestionList = document.getElementById('drawerSuggestionList');
   const contentInput = document.getElementById('content');
   const recordsToggle = document.getElementById('recordsToggle');
   const recordsContent = document.getElementById('recordsContent');
@@ -338,21 +352,39 @@
     renderRecords();
     setMessage(currentRecords.length + '件の記録を読み込んだよ。');
   }
-  function updateInputSuggestions() {
-    const fillOptions = (list, values) => {
+  function attachInputSuggestions(input, list, getValues) {
+    const close = () => { list.hidden = true; };
+    const render = () => {
+      const typed = input.value.trim().toLocaleLowerCase('ja');
+      const values = getValues().filter(value => !typed || value.toLocaleLowerCase('ja').includes(typed));
       list.replaceChildren();
-      values.forEach((value) => {
-        const option = document.createElement('option');
-        option.value = value;
+      values.forEach(value => {
+        const option = makeButton(value, '', () => {
+          input.value = value;
+          close();
+          input.focus();
+        });
+        option.addEventListener('pointerdown', event => event.preventDefault());
         list.append(option);
       });
+      list.hidden = values.length === 0;
     };
+    input.addEventListener('focus', render);
+    input.addEventListener('input', render);
+    input.addEventListener('keydown', event => {
+      if (event.key === 'Escape') close();
+    });
+    document.addEventListener('pointerdown', event => {
+      if (!list.contains(event.target) && event.target !== input) close();
+    });
+  }
+  function updateInputSuggestions() {
     const categories = [...new Set(currentRecords.map(record => (record.category || '').trim()).filter(Boolean))]
       .sort((a, b) => a.localeCompare(b, 'ja'));
     const drawers = [...new Set(currentRecords.map(record => (record.drawer_name || '').trim()).filter(Boolean))]
       .sort((a, b) => a.localeCompare(b, 'ja'));
-    fillOptions(categoryOptions, categories);
-    fillOptions(drawerOptions, drawers);
+    attachInputSuggestions(categoryInput, categorySuggestionList, () => categories);
+    attachInputSuggestions(drawerNameInput, drawerSuggestionList, () => drawers);
   }
   function makeButton(label, className, handler) {
     const button = document.createElement('button');
