@@ -161,6 +161,73 @@
       line-height: 1;
       vertical-align: baseline;
     }
+    
+    /* アプリ情報：会話・マイク操作とは独立した小さな案内ボタン */
+    #app-info-button {
+      width: 32px;
+      height: 32px;
+      margin-left: 8px;
+      flex: 0 0 32px;
+      border: 1px solid rgba(80, 80, 80, 0.28);
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.72);
+      color: #666666;
+      font-size: 15px;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #app-info-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: rgba(0, 0, 0, 0.42);
+    }
+
+    #app-info-overlay.is-open {
+      display: flex;
+    }
+
+    #app-info-panel {
+      width: min(100%, 320px);
+      padding: 22px 20px 18px;
+      border-radius: 18px;
+      background: #ffffff;
+      color: #333333;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.24);
+      text-align: center;
+    }
+
+    #app-info-panel h2 {
+      margin-bottom: 14px;
+      font-size: 1.2rem;
+    }
+
+    #app-info-panel p {
+      margin: 8px 0;
+      font-size: 0.95rem;
+      font-weight: 500;
+    }
+
+    #app-info-close {
+      margin-top: 16px;
+      min-width: 88px;
+      padding: 9px 18px;
+      border: 0;
+      border-radius: 20px;
+      background: #eeeeee;
+      color: #333333;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
 
     #mic-button {
       width: 72px;
@@ -232,6 +299,7 @@
           <span>今日</span>
           <span id="talk-count">0</span>
           <span>回お話ししたにゃ🐾</span>
+          <button id="app-info-button" type="button" aria-label="アプリ情報" title="アプリ情報">ⓘ</button>
         </div>
       </div>
 
@@ -239,6 +307,16 @@
         <img id="mic-icon-img" src="./mic-bk.png" alt="🎙️" onerror="this.style.display='none'; this.parentNode.innerText='🎙️';">
       </button>
 
+    </div>
+
+    <div id="app-info-overlay" role="dialog" aria-modal="true" aria-labelledby="app-info-title">
+      <div id="app-info-panel">
+        <h2 id="app-info-title">アプリ情報</h2>
+        <p>チャッピーとお話し</p>
+        <p>バージョン：未設定</p>
+        <p>更新日：未設定</p>
+        <button id="app-info-close" type="button">閉じる</button>
+      </div>
     </div>
 
   </div>
@@ -253,6 +331,22 @@
     const micButton = document.getElementById('mic-button');
     const micIconImg = document.getElementById('mic-icon-img');
     const talkCountEl = document.getElementById('talk-count');
+    const appInfoButton = document.getElementById('app-info-button');
+    const appInfoOverlay = document.getElementById('app-info-overlay');
+    const appInfoClose = document.getElementById('app-info-close');
+
+    appInfoButton.addEventListener('click', (event) => {
+      event.stopPropagation();
+      appInfoOverlay.classList.add('is-open');
+    });
+    appInfoClose.addEventListener('click', () => {
+      appInfoOverlay.classList.remove('is-open');
+    });
+    appInfoOverlay.addEventListener('click', (event) => {
+      if (event.target === appInfoOverlay) {
+        appInfoOverlay.classList.remove('is-open');
+      }
+    });
     const hanamaruIcon = document.getElementById('hanamaru-icon');
 
     let talkCount = 0;
