@@ -378,13 +378,22 @@
       if (!list.contains(event.target) && event.target !== input) close();
     });
   }
+  let inputSuggestionsAttached = false;
   function updateInputSuggestions() {
-    const categories = [...new Set(currentRecords.map(record => (record.category || '').trim()).filter(Boolean))]
-      .sort((a, b) => a.localeCompare(b, 'ja'));
-    const drawers = [...new Set(currentRecords.map(record => (record.drawer_name || '').trim()).filter(Boolean))]
-      .sort((a, b) => a.localeCompare(b, 'ja'));
-    attachInputSuggestions(categoryInput, categorySuggestionList, () => categories);
-    attachInputSuggestions(drawerNameInput, drawerSuggestionList, () => drawers);
+    if (inputSuggestionsAttached) return;
+    attachInputSuggestions(
+      categoryInput,
+      categorySuggestionList,
+      () => [...new Set(currentRecords.map(record => (record.category || '').trim()).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, 'ja'))
+    );
+    attachInputSuggestions(
+      drawerNameInput,
+      drawerSuggestionList,
+      () => [...new Set(currentRecords.map(record => (record.drawer_name || '').trim()).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, 'ja'))
+    );
+    inputSuggestionsAttached = true;
   }
   function makeButton(label, className, handler) {
     const button = document.createElement('button');
