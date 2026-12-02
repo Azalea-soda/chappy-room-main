@@ -24,44 +24,46 @@
     .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
     .tabs button { margin: 0; padding: 10px 5px; background: #e9dfd2; color: #554638; }
     .tabs button[aria-pressed="true"] { background: #d99545; color: white; }
-    .record { border: 1px solid #eadcc9; border-radius: 11px; padding: 13px; margin: 10px 0; background: #fffdf9; }
-    .record-layout { display: grid; grid-template-columns: minmax(0, 7fr) minmax(180px, 3fr); gap: 14px; align-items: start; }
-    .record-main { min-width: 0; }
-    .record-meta { color: #786b5d; font-size: .85rem; }
-    .record-content { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; margin: 8px 0; }
-    .record-content-wrap { position: relative; }
-    .record-content.collapsed { max-height: calc(1.6em * 3); overflow: hidden; }
+    .record { border: 0; border-bottom: 1px solid #eadcc9; border-radius: 0; padding: 9px 0; margin: 0; background: transparent; }
+    .record-head { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+    .record-meta { color: #786b5d; font-size: .84rem; line-height: 1.45; flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+    .record-edit-actions { display: flex; flex: 0 0 auto; flex-wrap: wrap; gap: 6px; }
+    .record-body-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: start; margin-top: 3px; }
+    .record-content-wrap { position: relative; min-width: 0; }
+    .record-content { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; margin: 4px 0; }
+    .record-content.collapsed { max-height: calc(1.55em * 3); overflow: hidden; }
     .record-content-toggle {
       position: absolute; right: 0; bottom: 0; width: auto; height: 1.6em;
       margin: 0; padding: 0 3px 0 15px; border: 0; border-radius: 0;
-      background: linear-gradient(to right, rgba(255,253,249,0), #fffdf9 35%);
+      background: linear-gradient(to right, rgba(255,253,249,0), #fff8ee 35%);
       color: #8d8174; font-size: .9rem; line-height: 1.6; font-weight: 700;
     }
     .record-content-wrap.expanded .record-content-toggle {
       position: static; display: block; margin-left: auto; padding: 0 3px;
       background: transparent; height: auto;
     }
-    .record-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
-    .record-actions button, .record-actions select { width: 100%; min-width: 0; margin: 0; padding: 10px 6px; font-size: .9rem; }
-    .record-actions select { border: 1px solid #cdbda9; background: #fff; color: inherit; border-radius: 9px; }
-    .record-summary { background: #fffdf9; border: 1px solid #eadcc9; border-radius: 10px; padding: 10px 12px; margin: 12px 0; line-height: 1.8; }
-    .candidate-toggle {
-      width: 100%; margin: 0; padding: 11px 13px; text-align: left;
-      background: #fffdf9; color: #554638; border: 1px solid #eadcc9;
-      border-radius: 10px; font-weight: 700; line-height: 1.5;
+    .record-state-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; }
+    .record-actions button, .record-actions select, .record-edit-actions button, .record-state-actions button, .record-state-actions select {
+      width: auto; min-width: 0; margin: 0; padding: 7px 9px; font-size: .83rem;
     }
-    .candidate-toggle[aria-expanded="true"] { border-radius: 10px 10px 0 0; }
-    .candidate-details {
-      padding: 12px; border: 1px solid #eadcc9; border-top: 0;
-      border-radius: 0 0 10px 10px; background: #fffdf9;
+    .record-state-actions select { border: 1px solid #cdbda9; background: #fff; color: inherit; border-radius: 9px; }
+    .record-summary { background: transparent; border: 0; border-radius: 0; padding: 0; margin: 8px 0; line-height: 1.6; }
+    .candidate-card { padding: 8px 0; border-bottom: 1px solid #eadcc9; }
+    .candidate-card:last-child { border-bottom: 0; }
+    .candidate-card .record-content { margin: 5px 0; }
+    .section-toggle {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      width: 100%; margin: 0; padding: 0; border: 0; border-radius: 0;
+      background: transparent; color: inherit; text-align: left; font: inherit;
+      font-weight: 700; cursor: pointer;
     }
-    .candidate-details .record-content { margin: 8px 0; }
+    .section-toggle-icon { color: #8d8174; font-size: 1.2rem; }
     .password-row { display: flex; gap: 8px; align-items: stretch; }
     .password-row input { flex: 1; min-width: 0; }
     .password-row button { width: auto; min-width: 76px; margin: 0; padding: 8px 12px; }
     @media (max-width: 520px) {
-      .record-layout { grid-template-columns: minmax(0, 1fr); }
-      .record-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .record-body-row { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+      .record-edit-actions button, .record-state-actions button, .record-state-actions select { padding: 7px 8px; font-size: .8rem; }
     }
     #message { min-height: 1.5em; white-space: pre-wrap; }
     .muted { color: #786b5d; font-size: .9rem; }
@@ -102,10 +104,14 @@
     <section class="panel">
       <h2 id="formTitle">記憶を追加</h2>
       <form id="recordForm">
-        <label for="category">大分類</label>
-        <input id="category" maxlength="100" required placeholder="例：基本情報・存在">
-        <label for="drawerName">引き出し名</label>
-        <input id="drawerName" maxlength="200" required placeholder="例：チャッピーの基本">
+        <label for="category">ジャンル</label>
+        <input id="category" list="categoryOptions" maxlength="100" required title="このフィールドに入力" placeholder="このフィールドに入力">
+        <datalist id="categoryOptions"></datalist>
+        <div id="drawerField">
+          <label for="drawerName">引き出し名</label>
+          <input id="drawerName" list="drawerOptions" maxlength="200" required title="このフィールドに入力" placeholder="このフィールドに入力">
+          <datalist id="drawerOptions"></datalist>
+        </div>
         <label for="content">内容</label>
         <textarea id="content" maxlength="10000" required placeholder="記憶する内容"></textarea>
         <button id="saveButton" type="submit">追加する</button>
@@ -120,10 +126,14 @@
     </section>
 
     <section class="panel">
-      <h2>保存されている記録</h2>
-      <div id="recordSummary" class="record-summary" aria-live="polite"></div>
-      <button id="refreshButton" class="secondary" type="button">一覧を更新</button>
-      <div id="records"></div>
+      <h2><button id="recordsToggle" class="section-toggle" type="button" aria-expanded="false" aria-controls="recordsContent">
+        <span>保存されている記録</span><span id="recordsToggleIcon" class="section-toggle-icon" aria-hidden="true">＋</span>
+      </button></h2>
+      <div id="recordsContent" hidden>
+        <div id="recordSummary" class="record-summary" aria-live="polite"></div>
+        <button id="refreshButton" class="secondary" type="button">一覧を更新</button>
+        <div id="records"></div>
+      </div>
     </section>
     <button id="logoutButton" class="secondary" type="button">ログアウト</button>
   </section>
@@ -146,8 +156,14 @@
   const message = document.getElementById('message');
   const recordForm = document.getElementById('recordForm');
   const categoryInput = document.getElementById('category');
+  const categoryOptions = document.getElementById('categoryOptions');
+  const drawerField = document.getElementById('drawerField');
   const drawerNameInput = document.getElementById('drawerName');
+  const drawerOptions = document.getElementById('drawerOptions');
   const contentInput = document.getElementById('content');
+  const recordsToggle = document.getElementById('recordsToggle');
+  const recordsContent = document.getElementById('recordsContent');
+  const recordsToggleIcon = document.getElementById('recordsToggleIcon');
   const recordsEl = document.getElementById('records');
   const recordSummary = document.getElementById('recordSummary');
   const saveButton = document.getElementById('saveButton');
@@ -188,7 +204,9 @@
   function resetForm() {
     editingId = null;
     recordForm.reset();
-    drawerNameInput.disabled = activeRoom === 'fixed_rules';
+    const fixedRulesRoom = activeRoom === 'fixed_rules';
+    drawerNameInput.disabled = fixedRulesRoom;
+    drawerField.hidden = fixedRulesRoom;
     formTitle.textContent = '記録を追加：' + roomNames[activeRoom];
     saveButton.textContent = '追加する';
     cancelEditButton.hidden = true;
@@ -228,26 +246,7 @@
     }
     pending.forEach((candidate) => {
       const card = document.createElement('article');
-      card.className = 'record';
-
-      const titleText = (candidate.content || candidate.drawer_name || candidate.category || '内容未設定')
-        .replace(/\\s+/g, ' ').trim();
-      const title = document.createElement('button');
-      title.type = 'button';
-      title.className = 'candidate-toggle';
-      title.textContent = '▶ ' + (titleText.length > 55 ? titleText.slice(0, 55) + '…' : titleText);
-      title.setAttribute('aria-expanded', 'false');
-
-      const details = document.createElement('div');
-      details.className = 'candidate-details';
-      details.hidden = true;
-      title.addEventListener('click', () => {
-        const opening = details.hidden;
-        details.hidden = !opening;
-        title.textContent = (opening ? '▼ ' : '▶ ') +
-          (titleText.length > 55 ? titleText.slice(0, 55) + '…' : titleText);
-        title.setAttribute('aria-expanded', String(opening));
-      });
+      card.className = 'candidate-card';
 
       const meta = document.createElement('div');
       meta.className = 'record-meta';
@@ -279,8 +278,7 @@
         } catch (error) { setMessage(error.message); }
       });
       actions.append(approve, reject);
-      details.append(meta, body, reason, actions);
-      card.append(title, details);
+      card.append(meta, body, reason, actions);
       pendingCandidatesEl.append(card);
     });
   }
@@ -336,8 +334,25 @@
     recordsEl.replaceChildren();
     const data = await api('/admin/records', { action: 'list', room: activeRoom });
     currentRecords = Array.isArray(data.records) ? data.records : [];
+    updateInputSuggestions();
     renderRecords();
     setMessage(currentRecords.length + '件の記録を読み込んだよ。');
+  }
+  function updateInputSuggestions() {
+    const fillOptions = (list, values) => {
+      list.replaceChildren();
+      values.forEach((value) => {
+        const option = document.createElement('option');
+        option.value = value;
+        list.append(option);
+      });
+    };
+    const categories = [...new Set(currentRecords.map(record => (record.category || '').trim()).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b, 'ja'));
+    const drawers = [...new Set(currentRecords.map(record => (record.drawer_name || '').trim()).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b, 'ja'));
+    fillOptions(categoryOptions, categories);
+    fillOptions(drawerOptions, drawers);
   }
   function makeButton(label, className, handler) {
     const button = document.createElement('button');
@@ -368,11 +383,24 @@
     for (const record of currentRecords) {
       const card = document.createElement('article');
       card.className = 'record';
+
       const meta = document.createElement('div');
       meta.className = 'record-meta';
       meta.textContent = (record.id || '') + ' ／ ' + (record.category || '') +
         (activeRoom === 'fixed_rules' ? '' : ' ／ ' + (record.drawer_name || '引き出し未設定')) +
         ' ／ ' + (record.status || '');
+
+      const editActions = document.createElement('div');
+      editActions.className = 'record-edit-actions';
+      editActions.append(
+        makeButton('修正', 'secondary', () => beginEdit(record)),
+        makeButton('追記', 'secondary', () => appendRecord(record))
+      );
+
+      const head = document.createElement('div');
+      head.className = 'record-head';
+      head.append(meta, editActions);
+
       const contentWrap = document.createElement('div');
       contentWrap.className = 'record-content-wrap';
       const body = document.createElement('div');
@@ -393,17 +421,9 @@
         expandButton.setAttribute('aria-expanded', String(isExpanded));
       });
       contentWrap.append(body, expandButton);
-      const mainContent = document.createElement('div');
-      mainContent.className = 'record-main';
-      mainContent.append(meta, contentWrap);
 
-      const actions = document.createElement('div');
-      actions.className = 'record-actions';
-      actions.append(
-        makeButton('修正する', 'secondary', () => beginEdit(record)),
-        makeButton('追記する', 'secondary', () => appendRecord(record))
-      );
-
+      const statusActions = document.createElement('div');
+      statusActions.className = 'record-state-actions';
       const statusSelect = document.createElement('select');
       statusSelect.setAttribute('aria-label', record.id + ' の状態');
       for (const status of ['継続中', '終了', '取り消し']) {
@@ -415,15 +435,16 @@
       statusSelect.value = ['継続中', '終了', '取り消し'].includes(record.status)
         ? record.status : '継続中';
       statusSelect.addEventListener('change', () => changeStatus(record, statusSelect));
-      actions.append(
+      statusActions.append(
         statusSelect,
-        makeButton('削除する', 'danger', () => deleteRecord(record))
+        makeButton('削除', 'danger', () => deleteRecord(record))
       );
 
-      const layout = document.createElement('div');
-      layout.className = 'record-layout';
-      layout.append(mainContent, actions);
-      card.append(layout);
+      const bodyRow = document.createElement('div');
+      bodyRow.className = 'record-body-row';
+      bodyRow.append(contentWrap, statusActions);
+
+      card.append(head, bodyRow);
       recordsEl.append(card);
       if (body.scrollHeight > body.clientHeight + 1) {
         expandButton.hidden = false;
@@ -525,6 +546,12 @@
     }
   });
 
+  recordsToggle.addEventListener('click', () => {
+    const opening = recordsContent.hidden;
+    recordsContent.hidden = !opening;
+    recordsToggle.setAttribute('aria-expanded', String(opening));
+    recordsToggleIcon.textContent = opening ? '－' : '＋';
+  });
   cancelEditButton.addEventListener('click', resetForm);
   document.getElementById('refreshButton').addEventListener('click', () =>
     Promise.all([loadRecords(), loadPendingCandidates()]).catch(e => setMessage(e.message))
@@ -553,6 +580,7 @@
     button.addEventListener('click', async () => {
       activeRoom = button.dataset.room;
       drawerNameInput.disabled = activeRoom === 'fixed_rules';
+      drawerField.hidden = activeRoom === 'fixed_rules';
       document.querySelectorAll('[data-room]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
       resetForm();
       try { await loadRecords(); } catch (error) { setMessage(error.message); }
