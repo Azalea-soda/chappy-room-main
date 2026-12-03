@@ -652,6 +652,8 @@
       finishTimer = null;
 
       const fullTalk = sessionUserTexts.join(' ').trim();
+      const recognitionEndedAt = performance.now();
+      console.info('[4秒計測] ①認識終了');
 
       // 一時的な調査記録：認識結果を結合し、AIへ送る直前の文章を確認する。
       console.info('[音声認識調査] AIへ送信する全文:', fullTalk);
@@ -675,7 +677,7 @@
 
       // マイクで認識した本人の発言を、ページ内だけの抽出テスト用会話に追加する。
       extractionConversation.push('お母さん: ' + fullTalk);
-      getChappyResponse(fullTalk);
+      getChappyResponse(fullTalk, recognitionEndedAt);
     }
 
     function showRecognitionError() {
@@ -854,7 +856,7 @@
       if (control) control.enqueue(text);
     }
 
-    async function speakChappyStream(generation) {
+    async function speakChappyStream(generation, timing = null) {
       const textQueue = [];
       const audioQueue = [];
       let textFinished = false;
@@ -923,6 +925,11 @@
           currentVoiceAbortController = controller;
           try {
             const startedAt = performance.now();
+            if (timing && !timing.firstVoiceRequestAt) {
+              timing.firstVoiceRequestAt = startedAt;
+              console.info('[4秒計測] ④最初の音声生成リクエスト開始: ' +
+                Math.round(startedAt - timing.recognitionEndedAt) + 'ms');
+            }
             const response = await fetch(VOICE_WORKER_URL, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -935,6 +942,11 @@
               throw new Error('[Voice Worker Error ' + response.status + ']: ' + detail);
             }
             const data = await response.json();
+            if (timing && !timing.firstVoiceResponseAt) {
+              timing.firstVoiceResponseAt = performance.now();
+              console.info('[4秒計測] ⑤最初の音声データ受信: ' +
+                Math.round(timing.firstVoiceResponseAt - timing.recognitionEndedAt) + 'ms');
+            }
             if (cancelled || generation !== responseGeneration) break;
             if (!data.success || !data.audioUrl) {
               throw new Error(data.error || '音声URLを取得できませんでした');
@@ -1031,6 +1043,11 @@
             };
             audio.onplaying = () => {
               const playingAt = performance.now();
+              if (timing && !timing.firstPlayingAt) {
+                timing.firstPlayingAt = playingAt;
+                console.info('[4秒計測] ⑥チャッピーの声が出始めた: ' +
+                  Math.round(playingAt - timing.recognitionEndedAt) + 'ms');
+              }
               console.log('[音声計測] 実際の再生開始');
               console.log('[計測] 音声URL取得から再生開始まで: ' + Math.round(playingAt - item.startedAt) + 'ms');
             };
@@ -1061,12 +1078,16 @@
       }
     }
 
-    async function getChappyResponse(userText) {
+    async function getChappyResponse(userText, recognitionEndedAt = performance.now()) {
       const requestGeneration = responseGeneration;
+      const timing = { recognitionEndedAt, firstTextAt: 0, firstChunkQueuedAt: 0,
+        firstVoiceRequestAt: 0, firstVoiceResponseAt: 0, firstPlayingAt: 0 };
       let voicePipelineResult = null;
       try {
         await loadChappyKnowledge();
         if (requestGeneration !== responseGeneration) return;
+        console.info('[4秒計測] ②D1知識の準備完了: ' +
+          Math.round(performance.now() - recognitionEndedAt) + 'ms');
 
         const systemPrompt = buildChappySystemPrompt();
         const promptText = systemPrompt + '\n\nお母さんの言葉：「' + userText + '」\n\nチャッピーとしての返事：';
@@ -1080,7 +1101,7 @@
         let speechBuffer = '';
         let firstTextAt = 0;
         // 音声側の失敗をすぐ捕まえ、AIの文章生成も早めに中断する。
-        voicePipelineResult = speakChappyStream(requestGeneration).then(
+        voicePipelineResult = speakChappyStream(requestGeneration, timing).then(
           () => ({ ok: true }),
           error => {
             if (requestGeneration === responseGeneration && currentAIAbortController) {
@@ -1092,7 +1113,12 @@
 
         await requestChappyAI(promptText, (delta) => {
           if (requestGeneration !== responseGeneration) return;
-          if (!firstTextAt) firstTextAt = performance.now();
+          if (!firstTextAt) {
+            firstTextAt = performance.now();
+            timing.firstTextAt = firstTextAt;
+            console.info('[4秒計測] ③AIの最初の文字が到着: ' +
+              Math.round(firstTextAt - recognitionEndedAt) + 'ms');
+          }
 
           accumulatedText += delta;
           replyBubble.textContent += delta;
@@ -1102,6 +1128,11 @@
           // 句読点・自然な語尾、または約32文字のまとまりができたら音声生成へ送る。
           speechBuffer += delta;
           const split = splitSpeechBuffer(speechBuffer, false);
+          if (split.chunks.length && !timing.firstChunkQueuedAt) {
+            timing.firstChunkQueuedAt = performance.now();
+            console.info('[4秒計測] ③-b最初の音声用文章が確定: ' +
+              Math.round(timing.firstChunkQueuedAt - recognitionEndedAt) + 'ms');
+          }
           split.chunks.forEach(chunk => queueSpeechChunk(requestGeneration, chunk));
           speechBuffer = split.rest;
         });
@@ -1114,6 +1145,11 @@
         // 最後に残った文章も送る。短い返答も全文待ちの1回生成には戻さない。
         if (speechBuffer.trim()) {
           const finalSplit = splitSpeechBuffer(speechBuffer, true);
+          if (finalSplit.chunks.length && !timing.firstChunkQueuedAt) {
+            timing.firstChunkQueuedAt = performance.now();
+            console.info('[4秒計測] ③-b最初の音声用文章が確定（最後の残り）: ' +
+              Math.round(timing.firstChunkQueuedAt - recognitionEndedAt) + 'ms');
+          }
           finalSplit.chunks.forEach(chunk => queueSpeechChunk(requestGeneration, chunk));
           speechBuffer = '';
         }
