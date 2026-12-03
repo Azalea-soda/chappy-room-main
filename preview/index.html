@@ -952,8 +952,33 @@
               throw new Error(data.error || '音声URLを取得できませんでした');
             }
 
+            const mediaCreatedAt = performance.now();
             const audio = new Audio(data.audioUrl);
             audio.preload = 'auto';
+            if (timing && !timing.mediaCreatedAt) {
+              timing.mediaCreatedAt = mediaCreatedAt;
+              console.info('[4秒計測] ⑦音声要素を作成: ' +
+                Math.round(mediaCreatedAt - timing.recognitionEndedAt) + 'ms（⑤受信後 +' +
+                Math.round(mediaCreatedAt - timing.firstVoiceResponseAt) + 'ms）');
+              audio.addEventListener('loadedmetadata', () => {
+                const at = performance.now();
+                console.info('[4秒計測] ⑧-a音声メタデータ読込: ' +
+                  Math.round(at - timing.recognitionEndedAt) + 'ms（⑤受信後 +' +
+                  Math.round(at - timing.firstVoiceResponseAt) + 'ms）');
+              }, { once: true });
+              audio.addEventListener('loadeddata', () => {
+                const at = performance.now();
+                console.info('[4秒計測] ⑧-b音声データ読込: ' +
+                  Math.round(at - timing.recognitionEndedAt) + 'ms（⑤受信後 +' +
+                  Math.round(at - timing.firstVoiceResponseAt) + 'ms）');
+              }, { once: true });
+              audio.addEventListener('canplay', () => {
+                const at = performance.now();
+                console.info('[4秒計測] ⑧-c再生可能: ' +
+                  Math.round(at - timing.recognitionEndedAt) + 'ms（⑤受信後 +' +
+                  Math.round(at - timing.firstVoiceResponseAt) + 'ms）');
+              }, { once: true });
+            }
             audio.load();
             audioQueue.push({ audio, startedAt });
             if (!prefetchedAudio) prefetchedAudio = audio;
@@ -1051,6 +1076,13 @@
               console.log('[音声計測] 実際の再生開始');
               console.log('[計測] 音声URL取得から再生開始まで: ' + Math.round(playingAt - item.startedAt) + 'ms');
             };
+            if (timing && !timing.playCalledAt) {
+              timing.playCalledAt = performance.now();
+              console.info('[4秒計測] ⑨audio.play()呼び出し: ' +
+                Math.round(timing.playCalledAt - timing.recognitionEndedAt) + 'ms（⑤受信後 +' +
+                Math.round(timing.playCalledAt - timing.firstVoiceResponseAt) + 'ms、readyState=' +
+                audio.readyState + '）');
+            }
             const result = audio.play();
             if (result && typeof result.catch === 'function') {
               result.catch(error => {
