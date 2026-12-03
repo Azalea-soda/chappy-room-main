@@ -313,8 +313,10 @@
       <div id="app-info-panel">
         <h2 id="app-info-title">チャッピーについて</h2>
         <p>チャッピーとお話し</p>
-        <p>バージョン：未設定</p>
-        <p>更新日：未設定</p>
+        <p>バージョン：<span id="app-info-version"></span></p>
+        <p>更新日：<span id="app-info-updated"></span></p>
+        <p>ビルド番号：<span id="app-info-build"></span></p>
+        <p>対応する取扱説明書：<span id="app-info-manual"></span></p>
         <button id="app-info-close" type="button">閉じる</button>
       </div>
     </div>
@@ -327,6 +329,23 @@
     const TOKEN_KEY = "chappy_device_token_dev";
     const VOICE_WORKER_URL = "https://chappy-voicevox-test.nanami-moca.workers.dev/speak";
 
+    // --- アプリ情報（正式公開時に更新日・実ビルド番号・説明書URLを確定） ---
+    // バージョンと説明書は対象バージョンで対応づける。初版PDF完成後にURLを設定する。
+    const APP_INFO = {
+      version: '1.0.0',
+      updatedAt: '正式公開時に設定',
+      buildId: 'xxxxxxxxx',
+      developerId: 'DEV-001', // 開発者用。お母さん向け画面には表示しない。
+      manuals: [
+        {
+          targetVersion: '1.0.0',
+          title: '初版取扱説明書',
+          status: '準備中',
+          url: null
+        }
+      ]
+    };
+
     const chatScrollArea = document.getElementById('chat-scroll-area');
     const micButton = document.getElementById('mic-button');
     const micIconImg = document.getElementById('mic-icon-img');
@@ -334,6 +353,27 @@
     const appInfoButton = document.getElementById('app-info-button');
     const appInfoOverlay = document.getElementById('app-info-overlay');
     const appInfoClose = document.getElementById('app-info-close');
+
+    // 現在のアプリ版に一致する説明書だけを案内する。
+    const appInfoManual = document.getElementById('app-info-manual');
+    document.getElementById('app-info-version').textContent = APP_INFO.version;
+    document.getElementById('app-info-updated').textContent = APP_INFO.updatedAt;
+    document.getElementById('app-info-build').textContent = APP_INFO.buildId;
+    const matchingManual = APP_INFO.manuals.find(manual => manual.targetVersion === APP_INFO.version);
+    if (matchingManual) {
+      if (matchingManual.url) {
+        const manualLink = document.createElement('a');
+        manualLink.href = matchingManual.url;
+        manualLink.textContent = matchingManual.title;
+        manualLink.target = '_blank';
+        manualLink.rel = 'noopener noreferrer';
+        appInfoManual.appendChild(manualLink);
+      } else {
+        appInfoManual.textContent = matchingManual.title + '（' + matchingManual.status + '）';
+      }
+    } else {
+      appInfoManual.textContent = '対応する説明書は準備中';
+    }
 
     appInfoButton.addEventListener('click', (event) => {
       event.stopPropagation();
