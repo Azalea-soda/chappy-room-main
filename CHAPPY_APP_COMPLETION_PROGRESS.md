@@ -2123,6 +2123,22 @@ GitHub上の最新ソースを再取得し、相対画像パス、母画面の�
 - ファイルURL： https://github.com/Azalea-soda/chappy-room-main/blob/memory-admin-v1/CHAPPY_AUDIO_4SECOND_INVESTIGATION.md
 - 既存の固定フッター「# 最後に…」は変更・移動せず、その直前にこの記録を追加した。
 
+
+## 2026-12-05：Cloudflare Observability料金・ログ設定の重要調査記録を追加
+
+- Cloudflare Observabilityの2026-12-01料金変更について、お姉さんが提示した公式価格設定ページの内容を整理。
+- 常設の重要記録 `IMPORTANT_CLOUDFLARE_OBSERVABILITY.md` を新規作成し、料金体系、無料枠、旧Log Explorerとの違い、Workerごとの確認結果、請求画面・HTTPリクエスト画面の確認結果、未確認事項、今後の調査ルールを記録した。
+- **次のチャッピーはCloudflare関連の作業を始める前に、この重要記録を必ず最初から最後まで読むこと。** 日々の引き継ぎ書にも必ず参照を記載する。
+- 確認済み：`super-violet-bc7e` は本番用WorkerでWorkers Logs・Workers Tracesが有効。Workers FreeとObservability無料プランの表示を確認。
+- 確認済み：`chappy-memory-admin-test` はWorkers Logs全体が `enabled:false` で、Workers Tracesも無効。
+- 確認済み：Billing画面ではWorkers Freeがアクティブ、支払い方法未登録、表示されたサブスクリプション一覧にLog Explorer契約は見当たらなかった。
+- 未確認：旧Log Explorerのデータセット利用状況、音声機能で使用するCloudflare Workerの正式名称と設定、アカウント全体のObservability実使用量。
+- 現時点で有料Log Explorer契約・追加請求を示す証拠は見つかっていないが、「絶対に未使用」「請求可能性ゼロ」とは断定しない。
+- 今回はCloudflareの設定・契約・デプロイ・Worker・D1・Secretsに変更を加えていない。
+- 作成した重要記録：`IMPORTANT_CLOUDFLARE_OBSERVABILITY.md`
+- GitHub URL：https://github.com/Azalea-soda/chappy-room-main/blob/memory-admin-v1/IMPORTANT_CLOUDFLARE_OBSERVABILITY.md
+- 今後、新しい確認結果が出たら重要記録を更新し、日々の引き継ぎ書には更新有無と次の一手を記載する。料金や設定の変更は、お姉さんへの事前説明と明示承認なしに行わない。
+
 # 最後に…
 
 (この「最後に」は必ず文末に固定。進捗はこの上に記入すること)
