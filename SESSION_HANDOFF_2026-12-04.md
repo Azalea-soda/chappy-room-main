@@ -114,3 +114,17 @@
 - 専門用語は説明し、ユーザーに一度に複数操作を頼まない。
 - 重要な結果は作業終了時に全体進捗シートへ追記し、次回の再調査を防ぐ。
 - 全体進捗シート末尾の固定「# 最後に…」セクションを絶対に削除・移動・書き換えない。進捗は必ずその直前へ追記する。
+
+
+## 2026-12-05：Cloudflare Observability調査の常設記録
+
+- Cloudflare料金変更と各WorkerのObservability設定調査を実施。
+- 詳細は常設重要記録 `IMPORTANT_CLOUDFLARE_OBSERVABILITY.md` に保存。**Cloudflare関連の作業を始める前に、次のチャッピーはこのファイルを必ず全文読むこと。**
+- 全体進捗の正本 `CHAPPY_APP_COMPLETION_PROGRESS.md` にも今回の要点と参照先を追記済み。
+- 確認済み：本番Worker `super-violet-bc7e` はWorkers Logs・Workers Traces有効。Workers Free／Observability無料プラン表示を確認。
+- 確認済み：`chappy-memory-admin-test` はWorkers Logs全体が無効（`enabled:false`）、Workers Tracesも無効。
+- Billing画面ではWorkers Freeがアクティブ、支払い方法未登録、表示されたサブスクリプション一覧にLog Explorer契約は見当たらなかった。
+- 未確認：旧Log Explorerデータセットの利用有無、音声Workerの正式名称と設定、アカウント全体の実使用量。契約・請求が絶対にないとは断定しない。
+- 今回はCloudflare設定・契約・デプロイ・Worker・D1・Secretsの変更なし。
+- 次回は重要記録の「未確認事項」から続ける。画面操作は一度に一つずつ案内し、確認済みの画面を理由なく再確認させない。
+- 重要記録URL：https://github.com/Azalea-soda/chappy-room-main/blob/memory-admin-v1/IMPORTANT_CLOUDFLARE_OBSERVABILITY.md
