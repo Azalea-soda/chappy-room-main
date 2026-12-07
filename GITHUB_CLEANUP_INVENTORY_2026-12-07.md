@@ -1,5 +1,19 @@
 # GitHub整理・記録体系の初回棚卸し
 
+## 0. ユーザー確認済み：完成初回盤の正式URL（2026-12-07）
+
+お姉さんが最終的に完成とした初回盤チャッピーアプリの利用URLは以下。今後の案内・README・バージョンアップ計画では、このURLを正として扱う。
+
+- 初回盤チャッピーアプリ（GitHub Pages）：https://azalea-soda.github.io/chappy-room-main/
+- 端末登録ページ（Cloudflare Pages）：https://chappy-memory-admin.pages.dev/setup.html
+- 管理画面（GitHub Pages）：https://azalea-soda.github.io/chappy-room-main/admin.html
+
+注意：
+- 端末登録ページの正式URLは `chappy-memory-admin.pages.dev`。過去記録にある `chappy-memory-admin-test.pages.dev` やランダムなプレビューURLに置き換えない。
+- ここに記したのはユーザーが確認した利用URL。各URLの現在の稼働状態や接続先Worker/D1を、この追記だけで再検証したことにはしない。
+- 初回盤は完成版として扱い、今後の機能追加・改修は初回盤を保全したうえで、別バージョンとして計画・検証する。
+
+
 - 確認日：2026-12-07（JST）
 - 対象リポジトリ：`Azalea-soda/chappy-room-main`
 - 対象ブランチ：`memory-admin-v1`
