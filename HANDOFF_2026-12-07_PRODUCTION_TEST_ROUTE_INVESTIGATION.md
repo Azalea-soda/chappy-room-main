@@ -1,0 +1,84 @@
+# 2026-12-07 本番／TEST接続経路の再調査・引き継ぎ
+
+対象：Azalea-soda/chappy-room-main  
+確認ブランチ：memory-admin-v1  
+確認時点：2026-12-07 JST  
+目的：公開中の初回盤が実際にどの画面・Worker・D1へ接続するかを、GitHub上の現行ソースと過去記録で照合する。
+
+## 1. 今回の重要な結論
+
+**公開URLの画面コードと、本番Workerを使うルート側コードは別物。現行のGitHub Pagesデプロイ定義は preview/ を公開する。**
+
+- .github/workflows/pages-deploy.yml は push 対象を memory-admin-v1、公開対象を preview/ と明記している。
+- 同ワークフローは active（GitHub APIで確認）。
+- 2026-12-04にワークフローrun #46（ID 47134658309）が completed / success、スマートフォンで画面表示も確認済みとの記録がある。
+- よって、このワークフローが現在もPages公開を担っている限り、GitHub PagesのルートURLは preview/index.html を配信する構成である。GitHubのPages実設定／最新run一覧を今回APIで直接取得できていないため、2026-12-07時点の最新デプロイrunそのものは未確認と明記する。
+
+### 現在のGitHubソースにある接続先
+
+| ファイル | 会話API | 音声API | トークン保存キー |
+|---|---|---|---|
+| preview/index.html | chappy-memory-admin-test.nanami-moca.workers.dev | chappy-voicevox-test.nanami-moca.workers.dev/speak | chappy_device_token_dev |
+| preview/setup.html | chappy-memory-admin-test.nanami-moca.workers.dev /enroll | — | chappy_device_token_dev |
+| preview/device-enroll.html | chappy-memory-admin-test.nanami-moca.workers.dev /enroll | — | chappy_device_token_dev |
+| preview/admin.html | chappy-memory-admin-test.nanami-moca.workers.dev | — | 管理API |
+| ルート index.html | super-violet-bc7e.nanami-moca.workers.dev | chappy-voicevox-test.nanami-moca.workers.dev/speak | chappy_device_token |
+| ルート setup.html | super-violet-bc7e.nanami-moca.workers.dev /enroll | — | 本番用キー |
+
+※上表は2026-12-07にGitHubから現行ファイルを再取得して確認した値。トークン値・秘密情報は取得も記録もしていない。
+
+### TEST側の過去の実環境確認
+
+- 2026-11-22にユーザーがCloudflare画面でTEST Worker `chappy-memory-admin-test` のActive versionを確認。
+- 同WorkerのD1 binding `DB` はTEST D1 `chappy-memory-test`、ID `fd96a54a-d13e-4c8f-bc62-7afffea55182` と確認済み。
+- 2026-11-24に開発WorkerへGroq Secretを設定し、開発版PagesでAI会話とVOICEVOX読み上げが成功したと記録されている。
+- したがって、公開Pagesの現行ソースがpreview/であるなら、画面の会話・記憶APIはTEST Worker経由、音声はTEST音声Worker経由となる。TEST D1のデータが本番D1と同じとは扱わない。
+
+## 2. 過去記録との不一致を訂正
+
+- 2026-11-22当時の `preview/index.html` は本番会話Worker `super-violet-bc7e` を指していた。これは当時の記録として正しい。
+- その後、2026-11-24の記録では `preview/index.html` をTEST Workerへ変更し、開発専用トークンキーに分離したと記録されている。
+- 2026-12-07の現行ソースでも preview/index.html はTEST Workerを指している。
+- したがって、以前の説明で11月22日の接続状態を現在の状態として話してはいけない。現行コードと履歴の日付を区別する。
+- ルート `index.html` は現在も本番会話Workerを指すが、Pages workflowはルートではなく `preview/` を公開する。ルートindex.htmlを見て、公開URLが本番Workerにつながると誤認しないこと。
+
+## 3. 本番側で未確認のこと
+
+- 本番Worker `super-violet-bc7e` のCloudflare上の実際の稼働コード／Active version。
+- そのコードが現在のルート `index.html` とAPI仕様・端末登録・認証・記憶読込で互換か。
+- 本番WorkerのD1 bindingが現在も本番D1 `chappy-memory` を指しているかの最新画面確認。
+- 本番Workerにどのコードをいつデプロイしたか、現行ソースとの一致。
+- 本番Workerのコードと本番D1のバックアップ／復元可能性。
+
+重要：memory-admin-v1のルート `worker.js` と `wrangler.toml` はTEST Worker `chappy-memory-admin-test`／TEST D1 `chappy-memory-test` を指定する。これを本番Workerのソースだと決めつけない。mainブランチにはルート `worker.js` と `wrangler.toml` が存在しないことを以前のGitHub確認で記録済み。
+
+## 4. 今回実施したこと／していないこと
+
+実施：
+- memory-admin-v1とmainのHTML・Worker設定・Pages workflowをGitHubから読み取り。
+- 現行接続先、トークン保存キー、公開artifactの指定を比較。
+- 2026-11-22環境確認記録、全体進捗台帳、12月7日棚卸し記録を照合。
+
+未実施：
+- HTML／Worker／SQL／JSONの変更。
+- Cloudflare Worker／Pages／D1／Secrets／DNS設定の変更。
+- 本番D1・TEST D1への書き込み。
+- Worker／Pagesのデプロイ。
+- mainへのマージ。
+- 本番Workerの現行コード取得・バックアップ。
+
+## 5. 次回の最初の一手
+
+Cloudflare Dashboardで本番Worker `super-violet-bc7e` の詳細を開き、まず「Deployments／Versions」画面でActive versionと最終デプロイ日時を読み取り確認する。次にコード画面で現行ソースをバックアップできる方法を確認する。
+
+- いきなりDeploy、Edit、Save、D1変更をしない。
+- まず現行コードを保存し、D1 bindingと現在のルート `index.html` が必要とするAPIを照合する。
+- 本番Workerのコードバックアップと本番D1データバックアップは別々に確保する。
+- その後に本番Workerの修正案を作り、変更対象・影響・戻し方を説明してから、必要な明示承認を得る。
+- TESTから本番へデータをコピーしない。TEST D1のデータを本番記憶データとして扱わない。
+- ユーザーに2026-11-22に確認済みのTEST Worker／TEST D1情報を再確認させない。
+
+## 6. 明日のチャッピーへの短い要約
+
+公開Pagesのワークフローは `preview/` を配信する設計。現在の `preview/index.html` は会話API・音声APIともTEST Worker、端末トークンもTEST専用キー。TEST WorkerのD1 bindingは過去にTEST D1と確認済みで、開発版のAI音声会話成功記録もある。一方、ルート `index.html` とルート `setup.html` は本番Workerを指定するが、Pages workflowの公開対象ではない。本番WorkerのCloudflare上の実コードは未取得・未バックアップ。次は本番WorkerのActive version確認とコード保全から始め、何もデプロイしない。
+
