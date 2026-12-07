@@ -367,3 +367,120 @@ TEST D1の現在確認済み行数：
 - 一度に多くの画面操作を求めず、初心者向けに一手ずつ案内する。
 - 調査中は読み取り専用操作を優先し、デプロイ・保存・移行・削除を先走らない。
 - 既存アプリを一から作り直す前提にしない。現在の資産を保全し、差分と必要な修正範囲を判断する。
+
+
+## 12. 2026-12-07 追加調査：Cloudflare Worker設定画面の本番／TEST比較
+
+ユーザーとCloudflare Dashboardの設定画面を読み取り確認。今回も設定変更・接続操作・保存・デプロイは行っていない。
+
+### 本番 Worker `super-violet-bc7e`
+
+**一般**
+- Worker名：`super-violet-bc7e`
+
+**バインディング**
+- D1 binding：`DB` → `chappy-memory`
+- Workers AI binding：なし（ユーザーが画面で確認）
+
+**ランタイム変数とSecrets**
+- `CHAPPY_ADMIN_PASSWORD`（Secret、暗号化表示）
+- `GEMINI_API_KEY`（Secret、暗号化表示）
+- `GROQ_API_KEY`（Secret、暗号化表示）
+- 値は閲覧・記録していない。
+
+**ランタイム**
+- Placement：デフォルト
+- Compatibility date：`2026-10-29`
+- Compatibility flags：選択なし
+- Cache：無効
+
+**ビルド**
+- 画面には「Git リポジトリ: 接続」と「外部 CI/CD 用 API トークン」の説明および「トークンを作成」ボタンのみ表示。
+- 「接続」の表示はカーソルを合わせるとボタン状になるが、接続済み状態なのか接続開始ボタンなのかは画面表示だけでは確定できない。
+- Gitリポジトリ接続状態：未確定。ユーザーはクリックしておらず、接続操作もしていない。
+- ビルド構成・ビルドコマンド・デプロイコマンド：この画面では表示されず、未確認。
+- 外部CI/CD用APIトークンは作成していない。
+
+**トリガーイベント**
+- Cronトリガーなし（以前の確認記録）。
+
+**観察可能性**
+- Workers Logs：ON
+- 起動ログを含める：ON
+- ダッシュボードにログを保存：ON
+- Workers Traces：ON
+- ダッシュボードにトレースを保存：ON
+
+### TEST Worker `chappy-memory-admin-test`
+
+**一般**
+- Worker名：`chappy-memory-admin-test`
+
+**バインディング**
+- Workers AI binding：`AI`（設定あり）
+- D1 binding：`DB` → `chappy-memory-test`
+
+**ランタイム変数とSecrets**
+- `CHAPPY_ADMIN_PASSWORD`（Secret、暗号化表示）
+- `GROQ_API_KEY`（Secret、暗号化表示）
+- `GEMINI_API_KEY` は一覧に見当たらない。
+- 値は閲覧・記録していない。
+
+**ランタイム**
+- Placement：デフォルト
+- Compatibility date：`2026-11-17`
+- Compatibility flags：選択なし
+- Cache：無効
+
+**ビルド**
+- Gitリポジトリ：接続済みとして表示され、Gitリポジトリ連携のビルド設定が表示されている。
+- GitHubリポジトリ：`Azalea-soda/chappy-room-main`
+- Production branch：`memory-admin-v1`
+- Build command：なし
+- Deploy command：`npx wrangler deploy`
+- Root directory：`/`
+- Path includes：`*`
+- Path excludes：`node_modules/**`、`.git/`
+- 外部CI/CD用APIトークン欄に既存トークン名 `Workers Builds - 2026-11-17 23:11` が表示されていた。
+- Variables and secrets／Deploy hooks／Build cache：いずれも追加設定なし。
+
+**トリガーイベント**
+- トリガーイベント：設定なし
+- Queues：設定なし
+- メールトリガー：設定なし
+
+**観察可能性**
+- Workers Logs：ON
+- 起動ログを含める：ON
+- ダッシュボードにログを保存：ON
+- Workers Traces：ON
+- ダッシュボードにトレースを保存：ON
+
+### 比較と現時点の判断
+
+| 項目 | 本番 `super-violet-bc7e` | TEST `chappy-memory-admin-test` |
+|---|---|---|
+| D1 binding | `DB` → `chappy-memory` | `DB` → `chappy-memory-test` |
+| Workers AI binding | なし | `AI` あり |
+| Secret名 | CHAPPY_ADMIN_PASSWORD、GEMINI_API_KEY、GROQ_API_KEY | CHAPPY_ADMIN_PASSWORD、GROQ_API_KEY |
+| Compatibility date | 2026-10-29 | 2026-11-17 |
+| Placement / Cache | デフォルト / 無効 | デフォルト / 無効 |
+| Git連携 | 表示が曖昧で未確定 | 接続済み、ビルド構成あり |
+| Deploy command | 未確認 | `npx wrangler deploy` |
+| Trigger設定 | Cronなしの既知情報 | Trigger events／Queues／Email triggers すべて設定なし |
+| Logs / Traces | 有効 | 有効 |
+
+重要な解釈上の注意：
+- 本番側の「Git リポジトリ: 接続」は、ユーザーがスクリーンショットで確認した表示文言そのもの。接続済みの意味か、接続ボタンかは確定していない。現時点で「本番Git未接続」と断定しない。
+- 本番側のビルドコマンドやデプロイコマンドは、表示がないため未確認。「設定なし」とは区別する。
+- TEST側のGit接続・デプロイ構成があることは確認できたが、これだけで現在のWorkerデプロイが常にGit連携から実行されているか、またCloudflare側の接続がGitHub Pagesの公開処理と同一かを混同しない。
+- TEST側にWorkers AI bindingがあり、本番側にないことは確認済み。ただし、本番WorkerがAI機能を一切利用できないと一般化せず、今回確認したWorker bindingの差として記録する。
+- 「外部CI/CD用APIトークンを作成」ボタンは押していない。APIトークンの新規作成・権限変更は行っていない。
+- すべて読み取り確認。Cloudflare設定、Workerコード、D1データ、Secrets、GitHub Actionsに変更なし。
+
+### 次回の調査開始点
+
+1. この比較結果を前提に、本番Workerの現行コードとActive versionを保全する作業へ戻る。
+2. 本番ビルド画面の「接続」は、必要性と安全な確認方法が明確になるまでクリックしない。外部CI/CD用APIトークンも作成しない。
+3. TEST側のビルド設定とGitHub ActionsのPages公開設定は別々のデプロイ経路として扱い、役割を整理する。
+4. 本番Workerのコード・D1スキーマ・API仕様を保全してから、TESTとの機能差分と安全な本番化手順を設計する。
