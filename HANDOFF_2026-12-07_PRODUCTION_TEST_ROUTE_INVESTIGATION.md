@@ -100,3 +100,84 @@ Cloudflare Dashboardで本番Worker `super-violet-bc7e` の詳細を開き、ま
 5. 既存の音声機能・会話機能・本番記憶データを守りながら、段階的に診断してから変更案を提示する。
 
 この段階はまだ「レントゲン・診断」。Workerの変更、作成、名前変更、デプロイは一切行っていない。アプリ全体を作り直すと決まったわけではなく、既存資産を保全してから必要な移行範囲を判断する。
+
+## 8. 2026-12-07 Cloudflare実画面確認：本番Workerと本番D1
+
+ユーザーがCloudflare Dashboardで `super-violet-bc7e` を開き、読み取り確認を実施。編集・保存・デプロイは行っていない。
+
+### Worker Deployments / Observability
+
+- Deployments一覧で表示されたバージョン：`2fc30107`
+- 展開方法：手動で展開
+- 表示状態：準備完了
+- 展開日時：2026-11-16 15:39:03 UTC（日本時間 2026-11-17 00:39:03）
+- Active deployments欄にも同じバージョンIDが表示されたが、トラフィックは0%と表示。
+- 表示されたリクエスト数/秒 0、エラー率0%、CPU時間中央値0ms、データなし。
+- Observabilityの期間を「最後の7日間」に変更して確認。Events、Traces、Invocationsはいずれも「イベントが見つかりません」。2分待機後に更新しても変化なし。
+- これは画面上で観測データが見つからなかったという事実であり、Worker停止や未使用の確定証拠ではない。ログ収集設定・期間・表示条件・実トラフィックを別途確認する。
+
+### 本番WorkerのD1 binding
+
+Settings > Bindings に次の設定を確認：
+- 種類：D1 Database
+- Binding名：`DB`
+- 接続先：`chappy-memory`
+
+これは本番WorkerのDB bindingが、本番用として認識しているD1データベースを指す設定であることを確認したもの。実際のコードからの読み書き成功までは未確認。
+
+### 本番D1 `chappy-memory` の概要
+
+- 使用中ストレージ：57.34 kB
+- ダッシュボード表示：合計クエリー数0、読み取られた行数0、書き込まれた行数0、テーブル数4、クエリ検索なし。
+- これらのメトリクスは表示条件・集計期間等の影響があり得るため、データベースが空という意味ではない。
+
+### 読み取り専用SQLで確認したテーブル
+
+実行SQL：
+```sql
+SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name;
+```
+
+結果：
+- `_cf_KV`
+- `chappy_profile`
+- `device_tokens`
+- `fixed_rules`
+- `mother_memories`
+
+ダッシュボード概要のテーブル数4と一覧5件の差について、`_cf_KV` はCloudflare内部管理用テーブルである可能性があるが、今回それを確定する調査はしていない。
+
+### 読み取り専用SQLで確認した行数
+
+実行SQL：
+```sql
+SELECT 'chappy_profile' AS table_name, COUNT(*) AS row_count FROM chappy_profile
+UNION ALL
+SELECT 'fixed_rules', COUNT(*) FROM fixed_rules
+UNION ALL
+SELECT 'mother_memories', COUNT(*) FROM mother_memories
+UNION ALL
+SELECT 'device_tokens', COUNT(*) FROM device_tokens;
+```
+
+結果：
+| table_name | row_count |
+|---|---:|
+| chappy_profile | 1 |
+| fixed_rules | 23 |
+| mother_memories | 13 |
+| device_tokens | 2 |
+
+注意：
+- これは本番D1に実データが存在することを示す重要な確認。
+- `chappy_profile` の1行はプロフィールレコード数であり、プロフィール項目数ではない。
+- `fixed_rules` 23件、`mother_memories` 13件は、過去に開発・管理画面側で記録されていた件数（fixed_rules 27、chappy_profile 23項目、mother_memories M001–M018等）と一致しない可能性がある。データの欠落と即断せず、スキーマ・ID・保存形式・環境差を確認する。特に「chappy_profile 23」はプロフィール内項目数であり、今回のCOUNT(*)=1と比較対象が異なる。
+- `device_tokens` は2行ある。端末トークンの値や個人情報は表示・記録していない。
+- SQLはSELECTのみ。INSERT／UPDATE／DELETE／DROP等の変更操作なし。
+
+### 次の安全な調査
+
+1. 本番WorkerのコードをCloudflareから読み取り・バックアップする方法を確認し、現行コードを保全する。まだ編集・保存・デプロイしない。
+2. Workerコード内のD1アクセス、APIルート、端末認証、音声Worker呼び出し先を確認する。
+3. 必要に応じて本番D1のテーブル定義（列名・型・主キー）を読み取り専用で確認する。データ本文・端末トークンは表示しない。
+4. TEST側と件数を比較する場合も、先に対象DBを明示して取り違えを防ぐ。データ移行・上書きは行わない。
