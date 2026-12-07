@@ -181,3 +181,42 @@ SELECT 'device_tokens', COUNT(*) FROM device_tokens;
 2. Workerコード内のD1アクセス、APIルート、端末認証、音声Worker呼び出し先を確認する。
 3. 必要に応じて本番D1のテーブル定義（列名・型・主キー）を読み取り専用で確認する。データ本文・端末トークンは表示しない。
 4. TEST側と件数を比較する場合も、先に対象DBを明示して取り違えを防ぐ。データ移行・上書きは行わない。
+
+
+## 9. 2026-12-07 追加調査：GitHubからCloudflare操作を自動化できるか
+
+GitHub上の `.github/workflows/` をAPIで一覧確認。memory-admin-v1には次の2つだけが存在する。
+
+1. `pages-deploy.yml`
+   - GitHub Pages用。
+   - `preview/` を成果物として公開する。
+   - Cloudflare WorkerやD1を操作する処理は含まれていない。
+2. `worker-syntax.yml`
+   - `worker.js` のJavaScript構文を `node --check worker.js` で検査するだけ。
+   - Cloudflareへのログイン、Workerデプロイ、D1変更は行わない。
+   - `CLOUDFLARE_API_TOKEN` や Wrangler deploy の設定はこのWorkflow内に存在しない。
+
+また、現行 `wrangler.toml` は `chappy-memory-admin-test` と `chappy-memory-test` を指定している。これを本番Workerへそのまま使ってはならない。
+
+### 自動化についての判断
+
+- 現在のChatGPT連携ツールからGitHubのファイル調査・更新は実行できる。
+- Cloudflare Dashboardを直接操作するCloudflare専用コネクター／プラグインは、今回確認した利用可能なプラグイン一覧では見つからなかった。
+- GitHub Actions + Cloudflare API Token + Wranglerを組み合わせれば、将来Workerのデプロイ等を自動化できる可能性はある。ただし、これは現時点で設定済みではなく、API Tokenの安全な発行・権限限定・GitHub Secrets登録・誤デプロイ防止策が必要。
+- 本番とTESTの接続が混在している現在、急いで自動デプロイ経路を追加するより、先に本番Workerの現行コードを取得・保全し、TESTと本番の構成差を確定する方が安全で総作業量も少ない見込み。
+
+### 今回の調査で実施していないこと
+
+- GitHub Actions Workflowの新設・変更・実行なし。
+- Cloudflare API Tokenの作成・取得・保存なし。
+- Cloudflare Worker、D1、Secrets、DNS、Pages設定の変更なし。
+- デプロイ、データ書き込み、移行なし。
+
+### 次の推奨順序
+
+1. Cloudflare上の本番Worker `super-violet-bc7e` の現行ソースを取得し、コードとしてバックアップする。
+2. TEST Worker `chappy-memory-admin-test` の現行コード・設定と比較する。
+3. 本番Workerが現在のフロントエンドAPI仕様に対応しているか確認する。
+4. 本番音声Workerの有無をCloudflare上で確認し、存在しない場合はTEST音声Workerを保全してから本番用作成案を検討する。
+5. 構成が確定してから、自動デプロイの導入が本当に必要か判断する。API Tokenを使う場合は最小権限とし、ユーザーにToken文字列をチャットへ貼らせない。
+
