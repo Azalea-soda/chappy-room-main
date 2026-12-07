@@ -82,3 +82,21 @@ Cloudflare Dashboardで本番Worker `super-violet-bc7e` の詳細を開き、ま
 
 公開Pagesのワークフローは `preview/` を配信する設計。現在の `preview/index.html` は会話API・音声APIともTEST Worker、端末トークンもTEST専用キー。TEST WorkerのD1 bindingは過去にTEST D1と確認済みで、開発版のAI音声会話成功記録もある。一方、ルート `index.html` とルート `setup.html` は本番Workerを指定するが、Pages workflowの公開対象ではない。本番WorkerのCloudflare上の実コードは未取得・未バックアップ。次は本番WorkerのActive version確認とコード保全から始め、何もデプロイしない。
 
+## 7. 2026-12-07 追記：音声Workerの希望名と現状認識
+
+ユーザーからの明確な補足：
+
+- 音声用Workerとして現在存在している認識なのは **`chappy-voicevox-test` のみ**。
+- もともとは本番用として **`chappy-voicevox`** という名前にしたかった。
+- 現行の `preview/index.html` とルート `index.html` は、どちらも音声再生先として `chappy-voicevox-test.nanami-moca.workers.dev/speak` を指定している。
+- Cloudflare上に別個の本番音声Worker `chappy-voicevox` が存在するかは未確認。存在すると決めつけない。
+
+今後の調査方針：
+
+1. まず現行 `chappy-voicevox-test` のコード、設定、バインディング、環境変数／Secrets、読み上げAPIの仕様を確認する。
+2. 現在のTEST音声経路を壊さず、必要なら保全・バックアップする。
+3. そのうえで、本番用 `chappy-voicevox` を新規作成して移行するのか、別の安全な方法にするのかを判断する。
+4. 単なる名前変更だけで本番化したと扱わない。HTMLの接続先変更だけでも本番環境が完成したとは扱わない。
+5. 既存の音声機能・会話機能・本番記憶データを守りながら、段階的に診断してから変更案を提示する。
+
+この段階はまだ「レントゲン・診断」。Workerの変更、作成、名前変更、デプロイは一切行っていない。アプリ全体を作り直すと決まったわけではなく、既存資産を保全してから必要な移行範囲を判断する。
