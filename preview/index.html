@@ -327,7 +327,9 @@
     // --- API設定 ---
     const API_URL = "https://chappy-memory-admin-test.nanami-moca.workers.dev";
     const TOKEN_KEY = "chappy_device_token_dev";
-    const VOICE_WORKER_URL = "https://chappy-voicevox-test.nanami-moca.workers.dev/speak";
+    // Set only after the isolated Plan-B Worker has been deployed and its actual URL verified.
+    // Keep this separate from API_URL until the rest of the app API is migrated.
+    const PLANB_WORKER_URL = "";
 
     // --- アプリ情報（正式公開時に更新日・実ビルド番号・説明書URLを確定） ---
     // バージョンと説明書は対象バージョンで対応づける。初版PDF完成後にURLを設定する。
@@ -407,6 +409,64 @@
     let prefetchedAudio = null;
     let currentAIAbortController = null;
     let currentVoiceAbortController = null;
+
+    // Plan-B returns authenticated audio bytes, never a provider-hosted audio URL.
+    // Object URLs are temporary browser handles and are revoked after playback/cancellation.
+    const voiceObjectUrls = new WeakMap();
+
+    function createVoiceAudio(blob) {
+      const objectUrl = URL.createObjectURL(blob);
+      const audio = new Audio(objectUrl);
+      voiceObjectUrls.set(audio, objectUrl);
+      return audio;
+    }
+
+    function releaseVoiceAudio(audio) {
+      if (!audio) return;
+      const objectUrl = voiceObjectUrls.get(audio);
+      audio.onended = null;
+      audio.onpause = null;
+      audio.onerror = null;
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+        voiceObjectUrls.delete(audio);
+      }
+    }
+
+    async function requestPlanBVoiceAudio(text, signal) {
+      if (!PLANB_WORKER_URL) {
+        throw new Error('Plan-B音声Workerの接続先がまだ設定されていません');
+      }
+      const deviceToken = localStorage.getItem(TOKEN_KEY);
+      if (!deviceToken) throw new Error('端末登録が必要です');
+
+      const response = await fetch(PLANB_WORKER_URL.replace(/\\/+$/, '') + '/speak', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Authorization': 'Bearer ' + deviceToken
+        },
+        body: JSON.stringify({ text }),
+        signal
+      });
+      if (!response.ok) {
+        const detail = await response.text();
+        throw new Error('[Plan-B Voice Error ' + response.status + ']: ' + detail);
+      }
+
+      const contentType = (response.headers.get('Content-Type') || '')
+        .split(';')[0].trim().toLowerCase();
+      if (contentType !== 'audio/mpeg' && contentType !== 'application/octet-stream') {
+        throw new Error('Plan-Bから音声データではない応答が返されました');
+      }
+
+      const blob = await response.blob();
+      if (!blob.size) throw new Error('Plan-Bから空の音声データが返されました');
+      return { audio: createVoiceAudio(blob), audioReceivedAt: performance.now() };
+    }
 
     // --- D1に保存したチャッピーの知識を読み込む ---
     let cachedD1FixedRules = [];
@@ -934,13 +994,13 @@
         cancelled = true;
         textFinished = true;
         if (currentVoiceAbortController) currentVoiceAbortController.abort();
-        if (currentAudio) currentAudio.pause();
+        if (currentAudio) releaseVoiceAudio(currentAudio);
         if (prefetchedAudio) {
-          prefetchedAudio.pause();
-          prefetchedAudio.removeAttribute('src');
-          prefetchedAudio.load();
+          releaseVoiceAudio(prefetchedAudio);
           prefetchedAudio = null;
         }
+        for (const item of audioQueue) releaseVoiceAudio(item.audio);
+        audioQueue.length = 0;
         notifySynthesis();
         notifyPlayback();
       };
@@ -976,20 +1036,14 @@
               console.info('[4秒計測] ④最初の音声生成リクエスト開始: ' +
                 Math.round(startedAt - timing.recognitionEndedAt) + 'ms');
             }
-            const response = await fetch(VOICE_WORKER_URL, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ text: speechText }),
-              signal: controller.signal
-            });
-            if (cancelled || generation !== responseGeneration) break;
-            if (!response.ok) {
-              const detail = await response.text();
-              throw new Error('[Voice Worker Error ' + response.status + ']: ' + detail);
+            const voiceResult = await requestPlanBVoiceAudio(speechText, controller.signal);
+            const audio = voiceResult.audio;
+            const chunkUrlReceivedAt = voiceResult.audioReceivedAt;
+            if (cancelled || generation !== responseGeneration) {
+              releaseVoiceAudio(audio);
+              break;
             }
-            const data = await response.json();
-            const chunkUrlReceivedAt = performance.now();
-            console.info('[文節別計測] ' + chunkNumber + '文節目・音声URL受信: ' +
+            console.info('[文節別計測] ' + chunkNumber + '文節目・音声データ受信: ' +
               Math.round(chunkUrlReceivedAt - timing.recognitionEndedAt) + 'ms（生成開始から +' +
               Math.round(chunkUrlReceivedAt - startedAt) + 'ms）');
             if (timing && !timing.firstVoiceResponseAt) {
@@ -997,13 +1051,8 @@
               console.info('[4秒計測] ⑤最初の音声データ受信: ' +
                 Math.round(timing.firstVoiceResponseAt - timing.recognitionEndedAt) + 'ms');
             }
-            if (cancelled || generation !== responseGeneration) break;
-            if (!data.success || !data.audioUrl) {
-              throw new Error(data.error || '音声URLを取得できませんでした');
-            }
 
             const mediaCreatedAt = performance.now();
-            const audio = new Audio(data.audioUrl);
             audio.preload = 'auto';
             console.info('[文節別計測] ' + chunkNumber + '文節目・⑦音声要素作成: ' +
               Math.round(mediaCreatedAt - timing.recognitionEndedAt) + 'ms（URL受信後 +' +
@@ -1035,13 +1084,13 @@
               cancelled = true;
               textFinished = true;
               // 次の音声生成に失敗したら、再生中・待機中の音声も止めて後片付けする。
-              if (currentAudio) currentAudio.pause();
+              if (currentAudio) releaseVoiceAudio(currentAudio);
               if (prefetchedAudio) {
-                prefetchedAudio.pause();
-                prefetchedAudio.removeAttribute('src');
-                prefetchedAudio.load();
+                releaseVoiceAudio(prefetchedAudio);
                 prefetchedAudio = null;
               }
+              for (const item of audioQueue) releaseVoiceAudio(item.audio);
+              audioQueue.length = 0;
               notifySynthesis();
               notifyPlayback();
               throw error;
@@ -1074,6 +1123,7 @@
             const finish = () => {
               if (settled) return;
               settled = true;
+              releaseVoiceAudio(audio);
               resolve();
             };
             const failPlayback = (error) => {
@@ -1082,12 +1132,13 @@
               cancelled = true;
               textFinished = true;
               if (currentVoiceAbortController) currentVoiceAbortController.abort();
+              releaseVoiceAudio(audio);
               if (prefetchedAudio && prefetchedAudio !== audio) {
-                prefetchedAudio.pause();
-                prefetchedAudio.removeAttribute('src');
-                prefetchedAudio.load();
+                releaseVoiceAudio(prefetchedAudio);
                 prefetchedAudio = null;
               }
+              for (const item of audioQueue) releaseVoiceAudio(item.audio);
+              audioQueue.length = 0;
               notifySynthesis();
               notifyPlayback();
               reject(error);
@@ -1159,6 +1210,8 @@
         if (failed) throw failed.reason;
       } finally {
         speechPipelineControls.delete(generation);
+        for (const item of audioQueue) releaseVoiceAudio(item.audio);
+        audioQueue.length = 0;
         if (generation === responseGeneration) {
           if (currentAudio) currentAudio = null;
           if (prefetchedAudio) prefetchedAudio = null;
@@ -1305,15 +1358,16 @@ function speakChappyVoice(text, callback, replyShownAt) {
   const speechGeneration = responseGeneration;
   const speechText = removeEmojis(text).trim();
 
+  if (currentVoiceAbortController) {
+    currentVoiceAbortController.abort();
+    currentVoiceAbortController = null;
+  }
   if (currentAudio) {
-    currentAudio.pause();
-    currentAudio.currentTime = 0;
+    releaseVoiceAudio(currentAudio);
     currentAudio = null;
   }
   if (prefetchedAudio) {
-    prefetchedAudio.pause();
-    prefetchedAudio.removeAttribute('src');
-    prefetchedAudio.load();
+    releaseVoiceAudio(prefetchedAudio);
     prefetchedAudio = null;
   }
   if ('speechSynthesis' in window) {
@@ -1407,29 +1461,16 @@ function speakChappyVoice(text, callback, replyShownAt) {
     partIndex++;
     const voiceRequestStartedAt = performance.now();
 
-    return fetch(VOICE_WORKER_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: speechPart })
-    })
-      .then(async (response) => {
-        if (speechGeneration !== responseGeneration) return null;
+    const controller = new AbortController();
+    currentVoiceAbortController = controller;
 
-        if (!response.ok) {
-          const errText = await response.text();
-          throw new Error(`[Voice Worker Error ${response.status}]: ${errText}`);
+    return requestPlanBVoiceAudio(speechPart, controller.signal)
+      .then(({ audio, audioReceivedAt }) => {
+        if (speechGeneration !== responseGeneration) {
+          releaseVoiceAudio(audio);
+          return null;
         }
 
-        return await response.json();
-      })
-      .then((data) => {
-        if (speechGeneration !== responseGeneration || !data) return null;
-
-        if (!data.success || !data.audioUrl) {
-          throw new Error(data?.error || '音声URLを取得できませんでした');
-        }
-
-        const audio = new Audio(data.audioUrl);
         audio.preload = 'auto';
 
         // MP3全体がバッファに入ったと確認できた時点を一度だけ記録
@@ -1445,13 +1486,16 @@ function speakChappyVoice(text, callback, replyShownAt) {
         audio.load();
         prefetchedAudio = audio;
 
-        return { audio, voiceRequestStartedAt };
+        return { audio, voiceRequestStartedAt, audioReceivedAt };
       })
       .catch((error) => {
-        if (speechGeneration === responseGeneration) {
+        if (speechGeneration === responseGeneration && error.name !== 'AbortError') {
           console.error("音声取得エラー:", error);
         }
         return { error };
+      })
+      .finally(() => {
+        if (currentVoiceAbortController === controller) currentVoiceAbortController = null;
       });
   };
 
@@ -1490,12 +1534,14 @@ function speakChappyVoice(text, callback, replyShownAt) {
 
     audio.onended = () => {
       if (currentAudio !== audio) return;
+      releaseVoiceAudio(audio);
       currentAudio = null;
       playNextPart();
     };
 
     audio.onerror = () => {
       if (currentAudio !== audio) return;
+      releaseVoiceAudio(audio);
       currentAudio = null;
       finishSpeech();
     };
@@ -1516,6 +1562,7 @@ function speakChappyVoice(text, callback, replyShownAt) {
     if (playResult && typeof playResult.catch === 'function') {
       playResult.catch((error) => {
         if (currentAudio !== audio) return;
+        releaseVoiceAudio(audio);
         currentAudio = null;
         console.error("音声再生エラー:", error);
         finishSpeech();
