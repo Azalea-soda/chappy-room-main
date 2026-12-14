@@ -708,14 +708,11 @@
           window.speechSynthesis.cancel();
         }
         if (currentAudio) {
-          currentAudio.pause();
-          currentAudio.currentTime = 0;
+          releaseVoiceAudio(currentAudio);
           currentAudio = null;
         }
         if (prefetchedAudio) {
-          prefetchedAudio.pause();
-          prefetchedAudio.removeAttribute('src');
-          prefetchedAudio.load();
+          releaseVoiceAudio(prefetchedAudio);
           prefetchedAudio = null;
         }
 
@@ -1055,24 +1052,24 @@
             const mediaCreatedAt = performance.now();
             audio.preload = 'auto';
             console.info('[文節別計測] ' + chunkNumber + '文節目・⑦音声要素作成: ' +
-              Math.round(mediaCreatedAt - timing.recognitionEndedAt) + 'ms（URL受信後 +' +
+              Math.round(mediaCreatedAt - timing.recognitionEndedAt) + 'ms（音声データ受信後 +' +
               Math.round(mediaCreatedAt - chunkUrlReceivedAt) + 'ms）');
             audio.addEventListener('loadedmetadata', () => {
               const at = performance.now();
               console.info('[文節別計測] ' + chunkNumber + '文節目・⑧-aメタデータ読込: ' +
-                Math.round(at - timing.recognitionEndedAt) + 'ms（URL受信後 +' +
+                Math.round(at - timing.recognitionEndedAt) + 'ms（音声データ受信後 +' +
                 Math.round(at - chunkUrlReceivedAt) + 'ms）');
             }, { once: true });
             audio.addEventListener('loadeddata', () => {
               const at = performance.now();
               console.info('[文節別計測] ' + chunkNumber + '文節目・⑧-b音声データ読込: ' +
-                Math.round(at - timing.recognitionEndedAt) + 'ms（URL受信後 +' +
+                Math.round(at - timing.recognitionEndedAt) + 'ms（音声データ受信後 +' +
                 Math.round(at - chunkUrlReceivedAt) + 'ms）');
             }, { once: true });
             audio.addEventListener('canplay', () => {
               const at = performance.now();
               console.info('[文節別計測] ' + chunkNumber + '文節目・⑧-c再生可能: ' +
-                Math.round(at - timing.recognitionEndedAt) + 'ms（URL受信後 +' +
+                Math.round(at - timing.recognitionEndedAt) + 'ms（音声データ受信後 +' +
                 Math.round(at - chunkUrlReceivedAt) + 'ms）');
             }, { once: true });
             audio.load();
@@ -1172,15 +1169,15 @@
                   Math.round(playingAt - timing.recognitionEndedAt) + 'ms');
               }
               console.info('[文節別計測] ' + item.chunkNumber + '文節目・⑥実際の再生開始: ' +
-                Math.round(playingAt - timing.recognitionEndedAt) + 'ms（URL受信後 +' +
-                Math.round(playingAt - item.chunkUrlReceivedAt) + 'ms、音声URL受信から再生開始 +' +
+                Math.round(playingAt - timing.recognitionEndedAt) + 'ms（音声データ受信後 +' +
+                Math.round(playingAt - item.chunkUrlReceivedAt) + 'ms、音声データ受信から再生開始 +' +
                 Math.round(playingAt - item.startedAt) + 'ms）');
               console.log('[音声計測] 実際の再生開始');
-              console.log('[計測] 音声URL取得から再生開始まで: ' + Math.round(playingAt - item.startedAt) + 'ms');
+              console.log('[計測] 音声データ取得から再生開始まで: ' + Math.round(playingAt - item.startedAt) + 'ms');
             };
             const playCalledAt = performance.now();
             console.info('[文節別計測] ' + item.chunkNumber + '文節目・⑨audio.play()呼び出し: ' +
-              Math.round(playCalledAt - timing.recognitionEndedAt) + 'ms（この文節のURL受信後 +' +
+              Math.round(playCalledAt - timing.recognitionEndedAt) + 'ms（この文節の音声データ受信後 +' +
               Math.round(playCalledAt - item.chunkUrlReceivedAt) + 'ms、readyState=' +
               audio.readyState + '）');
             if (timing && !timing.playCalledAt) {
@@ -1325,14 +1322,11 @@
         responseGeneration++;
         const errorGeneration = responseGeneration;
         if (currentAudio) {
-          currentAudio.pause();
-          currentAudio.currentTime = 0;
+          releaseVoiceAudio(currentAudio);
           currentAudio = null;
         }
         if (prefetchedAudio) {
-          prefetchedAudio.pause();
-          prefetchedAudio.removeAttribute('src');
-          prefetchedAudio.load();
+          releaseVoiceAudio(prefetchedAudio);
           prefetchedAudio = null;
         }
         if ('speechSynthesis' in window) window.speechSynthesis.cancel();
@@ -1550,7 +1544,7 @@ function speakChappyVoice(text, callback, replyShownAt) {
       const playingAt = performance.now();
       console.log("音声の再生開始:", playingAt);
       console.log('[音声計測] 実際の再生開始時', getAudioBufferStatus(audio));
-      console.log('[計測] 音声URL取得から再生開始まで: ' + Math.round(playingAt - voiceRequestStartedAt) + 'ms');
+      console.log('[計測] 音声データ取得から再生開始まで: ' + Math.round(playingAt - voiceRequestStartedAt) + 'ms');
       if (typeof replyShownAt === 'number') {
         console.log('[計測] 文字表示から音声開始まで: ' + Math.round(playingAt - replyShownAt) + 'ms');
       }
