@@ -1369,6 +1369,19 @@ function speakChappyVoice(text, callback, replyShownAt) {
   }
 
   let callbackCalled = false;
+  let speechFailed = false;
+
+  const cancelPendingPrefetch = () => {
+    speechFailed = true;
+    if (currentVoiceAbortController) {
+      currentVoiceAbortController.abort();
+      currentVoiceAbortController = null;
+    }
+    if (prefetchedAudio) {
+      releaseVoiceAudio(prefetchedAudio);
+      prefetchedAudio = null;
+    }
+  };
 
   const finishSpeech = () => {
     if (callbackCalled) return;
@@ -1448,7 +1461,7 @@ function speakChappyVoice(text, callback, replyShownAt) {
 
   // 次の音声を取得し、Audioの先読みを開始する
   const prepareNextPart = () => {
-    if (speechGeneration !== responseGeneration) return Promise.resolve(null);
+    if (speechFailed || speechGeneration !== responseGeneration) return Promise.resolve(null);
     if (partIndex >= speechParts.length) return Promise.resolve(null);
 
     const speechPart = speechParts[partIndex];
@@ -1460,7 +1473,7 @@ function speakChappyVoice(text, callback, replyShownAt) {
 
     return requestPlanBVoiceAudio(speechPart, controller.signal)
       .then(({ audio, audioReceivedAt }) => {
-        if (speechGeneration !== responseGeneration) {
+        if (speechFailed || speechGeneration !== responseGeneration) {
           releaseVoiceAudio(audio);
           return null;
         }
@@ -1537,6 +1550,7 @@ function speakChappyVoice(text, callback, replyShownAt) {
       if (currentAudio !== audio) return;
       releaseVoiceAudio(audio);
       currentAudio = null;
+      cancelPendingPrefetch();
       finishSpeech();
     };
 
@@ -1559,6 +1573,7 @@ function speakChappyVoice(text, callback, replyShownAt) {
         releaseVoiceAudio(audio);
         currentAudio = null;
         console.error("音声再生エラー:", error);
+        cancelPendingPrefetch();
         finishSpeech();
       });
     }
