@@ -961,6 +961,8 @@
       let cancelled = false;
       let wakeSynthesis = null;
       let wakePlayback = null;
+      // Active playback must be settled explicitly before cancellation removes media event handlers.
+      let settleActivePlayback = null;
       let speechChunkSequence = 0;
 
       const notifySynthesis = () => {
@@ -991,6 +993,8 @@
         cancelled = true;
         textFinished = true;
         if (currentVoiceAbortController) currentVoiceAbortController.abort();
+        // Resolve the playback wait while its finish handler is still available.
+        if (settleActivePlayback) settleActivePlayback();
         if (currentAudio) releaseVoiceAudio(currentAudio);
         if (prefetchedAudio) {
           releaseVoiceAudio(prefetchedAudio);
@@ -1120,12 +1124,17 @@
             const finish = () => {
               if (settled) return;
               settled = true;
+              if (settleActivePlayback === finish) settleActivePlayback = null;
+              if (currentAudio === audio) currentAudio = null;
               releaseVoiceAudio(audio);
               resolve();
             };
+            settleActivePlayback = finish;
             const failPlayback = (error) => {
               if (settled) return;
               settled = true;
+              if (settleActivePlayback === finish) settleActivePlayback = null;
+              if (currentAudio === audio) currentAudio = null;
               cancelled = true;
               textFinished = true;
               if (currentVoiceAbortController) currentVoiceAbortController.abort();
