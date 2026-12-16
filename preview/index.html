@@ -452,8 +452,7 @@
         signal
       });
       if (!response.ok) {
-        const detail = await response.text();
-        throw new Error('[Plan-B Voice Error ' + response.status + ']: ' + detail);
+        throw new Error('[Plan-B Voice Error ' + response.status + ']');
       }
 
       const contentType = (response.headers.get('Content-Type') || '')
@@ -489,8 +488,7 @@
         body: JSON.stringify({ action: 'list' })
       });
       if (!response.ok) {
-        const errBody = await response.text();
-        throw new Error('[Worker ' + path + ' Error ' + response.status + ']: ' + errBody);
+        throw new Error('[Worker Error ' + response.status + ']');
       }
       const data = await response.json();
       console.log('[計測] D1 ' + path + ': ' + Math.round(performance.now() - d1StartedAt) + 'ms');
@@ -789,8 +787,7 @@
       });
 
       if (!response.ok) {
-        const errBody = await response.text();
-        throw new Error(`[AI Worker Error ${response.status}]: ${errBody}`);
+        throw new Error(`[AI Worker Error ${response.status}]`);
       }
       if (!response.body) {
         throw new Error('ストリーミング応答を読み取れませんでした');
@@ -1312,7 +1309,7 @@
         }
         if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 
-        const friendlyMessage = 'ごめんにゃ！エラーが出たにゃ（詳細: ' + responseError.message + '）';
+        const friendlyMessage = 'ごめんにゃ！通信または音声の処理でエラーが出たにゃ。少し待ってからもう一度試してほしいにゃ🐾';
         addChappyBubble(friendlyMessage);
         currentState = 'speaking';
         setButtonState('speaking');
