@@ -83,7 +83,7 @@
       if (!PLANB_WORKER_URL) {
         throw new Error('Plan-B Workerの接続先がまだ設定されていません');
       }
-      return PLANB_WORKER_URL.replace(/\\/+$/, '') + path;
+      return PLANB_WORKER_URL.replace(/\/+$/, '') + path;
     }
 
     const form = document.getElementById("registerForm");
