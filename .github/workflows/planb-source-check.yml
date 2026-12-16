@@ -4,9 +4,9 @@ on:
   push:
     branches:
       - planB-production-prep-2026-12-16
-    pull_request:
-      branches:
-        - planB-production-prep-2026-12-16
+  pull_request:
+    branches:
+      - planB-production-prep-2026-12-16
 
 jobs:
   syntax:
