@@ -1,0 +1,20 @@
+name: Plan-B Memory Schema Draft Check
+on:
+  push:
+    branches:
+      - planB-memory-schema-draft
+    paths:
+      - 'workers/planB/schema.unified-draft.sql'
+      - 'workers/planB/tests/schema_unified_draft_check.py'
+      - '.github/workflows/planb-memory-schema-draft-check.yml'
+  workflow_dispatch:
+jobs:
+  sqlite-schema-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: Execute schema and verify archive management rules
+        run: python workers/planB/tests/schema_unified_draft_check.py
