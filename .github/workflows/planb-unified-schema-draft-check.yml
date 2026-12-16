@@ -1,0 +1,18 @@
+name: Plan-B unified schema draft check
+
+on:
+  push:
+    branches:
+      - planB-memory-schema-draft
+  workflow_dispatch:
+
+jobs:
+  sqlite-schema:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate unified schema and provenance behavior
+        run: python workers/planB/tests/unified_schema_draft_test.py
