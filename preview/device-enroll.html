@@ -74,9 +74,9 @@
     <p id="message" role="status" aria-live="polite"></p>
   </main>
 
+  <script src="./worker-config.js"></script>
   <script>
     // 開発環境専用。既存の本番用トークン保存先とは分ける。
-    const API_URL = "https://chappy-memory-admin-test.nanami-moca.workers.dev";
     const TOKEN_KEY = "chappy_device_token_dev";
 
     const form = document.getElementById("registerForm");
@@ -101,7 +101,7 @@
       message.textContent = "開発端末を登録中だよ。少し待ってね…";
 
       try {
-        const response = await fetch(API_URL + "/enroll", {
+        const response = await fetch(window.getPlanBWorkerUrl("/enroll"), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
