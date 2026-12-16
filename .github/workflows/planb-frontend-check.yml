@@ -1,0 +1,59 @@
+name: Plan-B frontend syntax check
+
+on:
+  push:
+    branches:
+      - planB-voice-integration
+    paths:
+      - "preview/index.html"
+      - ".github/workflows/planb-frontend-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend-syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Extract inline JavaScript and check syntax
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          class ScriptExtractor(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.capture = False
+                  self.parts = []
+                  self.current = []
+
+              def handle_starttag(self, tag, attrs):
+                  if tag.lower() == "script":
+                      self.capture = not any(k.lower() == "src" for k, _ in attrs)
+                      self.current = []
+
+              def handle_data(self, data):
+                  if self.capture:
+                      self.current.append(data)
+
+              def handle_endtag(self, tag):
+                  if tag.lower() == "script" and self.capture:
+                      self.parts.append("".join(self.current))
+                      self.capture = False
+
+          parser = ScriptExtractor()
+          parser.feed(Path("preview/index.html").read_text(encoding="utf-8"))
+          if not parser.parts:
+              raise SystemExit("No inline JavaScript found")
+          Path("/tmp/chappy-frontend-inline.js").write_text(
+              "\n;\n".join(parser.parts), encoding="utf-8"
+          )
+          print(f"Extracted {len(parser.parts)} inline script block(s)")
+          PY
+          node --check /tmp/chappy-frontend-inline.js
