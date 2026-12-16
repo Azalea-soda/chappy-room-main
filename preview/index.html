@@ -324,12 +324,17 @@
   </div>
 
   <script>
-    // --- API設定 ---
-    const API_URL = "https://chappy-memory-admin-test.nanami-moca.workers.dev";
-    const TOKEN_KEY = "chappy_device_token_dev";
-    // Set only after the isolated Plan-B Worker has been deployed and its actual URL verified.
-    // Keep this separate from API_URL until the rest of the app API is migrated.
+    // --- Plan-B Worker設定 ---
+    // 実際のPlan-B接続先を確認してから設定する。空欄の間は旧TEST Workerへ接続しない。
     const PLANB_WORKER_URL = "";
+    const TOKEN_KEY = "chappy_device_token_dev";
+
+    function getPlanBWorkerUrl(path) {
+      if (!PLANB_WORKER_URL) {
+        throw new Error('Plan-B Workerの接続先がまだ設定されていません');
+      }
+      return PLANB_WORKER_URL.replace(/\\/+$/, '') + path;
+    }
 
     // --- アプリ情報（正式公開時に更新日・実ビルド番号・説明書URLを確定） ---
     // バージョンと説明書は対象バージョンで対応づける。初版PDF完成後にURLを設定する。
@@ -437,9 +442,6 @@
     }
 
     async function requestPlanBVoiceAudio(text, signal) {
-      if (!PLANB_WORKER_URL) {
-        throw new Error('Plan-B音声Workerの接続先がまだ設定されていません');
-      }
       const deviceToken = localStorage.getItem(TOKEN_KEY);
       if (!deviceToken) throw new Error('端末登録が必要です');
 
@@ -480,7 +482,7 @@
       const deviceToken = localStorage.getItem(TOKEN_KEY);
       if (!deviceToken) throw new Error('端末登録が必要です');
       const d1StartedAt = performance.now();
-      const response = await fetch(API_URL + path, {
+      const response = await fetch(getPlanBWorkerUrl(path), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json; charset=utf-8',
@@ -769,7 +771,7 @@
       }
 
       const aiStartedAt = performance.now();
-      const response = await fetch(API_URL + '/chat', {
+      const response = await fetch(getPlanBWorkerUrl('/chat'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json; charset=utf-8',
@@ -1622,7 +1624,7 @@ function speakChappyVoice(text, callback, replyShownAt) {
     async function refreshMemoryCandidates() {
       const deviceToken = localStorage.getItem(TOKEN_KEY);
       if (!deviceToken) return;
-      const response = await fetch(API_URL + '/memory-candidates', {
+      const response = await fetch(getPlanBWorkerUrl('/memory-candidates'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json; charset=utf-8',
@@ -1636,8 +1638,7 @@ function speakChappyVoice(text, callback, replyShownAt) {
       cachedD1MemoryCandidates = data.candidates;
     }
 
-    // 実際のマイク会話をGLMに渡し、候補はWorker経由で開発用D1へ保存する。
-    // 実際の会話をGLMに渡し、候補はWorker経由でD1へ保存する。画面にはテスト操作を表示しない。
+    // 実際の会話をPlan-B Workerへ渡し、抽出結果は承認待ち候補としてD1へ保存する。
     async function runMemoryExtraction(automatic = false) {
       const deviceToken = localStorage.getItem(TOKEN_KEY);
       if (!deviceToken) {
@@ -1659,7 +1660,7 @@ function speakChappyVoice(text, callback, replyShownAt) {
       extractionInFlight = true;
       lastExtractedConversationLength = extractionConversation.length;
       try {
-        const response = await fetch(API_URL + '/memory-extract-test', {
+        const response = await fetch(getPlanBWorkerUrl('/memory-extract'), {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json; charset=utf-8',
