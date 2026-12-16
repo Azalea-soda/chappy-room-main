@@ -3,7 +3,7 @@ name: Plan-B source check
 on:
   push:
     branches:
-      - planB-build
+      - planB-voice-integration
   pull_request:
     branches:
       - main
