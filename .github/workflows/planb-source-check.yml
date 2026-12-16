@@ -3,10 +3,10 @@ name: Plan-B source check
 on:
   push:
     branches:
-      - planB-voice-integration
-  pull_request:
-    branches:
-      - main
+      - planB-production-prep-2026-12-16
+    pull_request:
+      branches:
+        - planB-production-prep-2026-12-16
 
 jobs:
   syntax:
