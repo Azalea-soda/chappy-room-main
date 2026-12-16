@@ -23,8 +23,13 @@ jobs:
           sqlite3 :memory: < workers/planB/schema.sql
       - name: Test schema and approval transaction behavior
         run: python workers/planB/tests/schema_approval_test.py
-      - name: Check isolated admin prototype
-        run: python workers/planB/tests/admin_prototype_check.py
+      - name: Check isolated admin prototype when present
+        run: |
+          if [ -f preview/admin-planb-review-prototype.html ]; then
+            python workers/planB/tests/admin_prototype_check.py
+          else
+            echo "SKIP: standalone admin prototype is not part of this production-prep branch; production admin integration remains a separate required task."
+          fi
       - name: Exercise Worker auth routes with synthetic in-memory data
         run: node workers/planB/tests/worker-auth-runtime-check.mjs
       - name: Start Plan-B Worker with Wrangler in isolated local mode
