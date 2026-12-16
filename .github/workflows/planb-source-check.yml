@@ -1,0 +1,34 @@
+name: Plan-B source check
+
+on:
+  push:
+    branches:
+      - planB-build
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check Worker syntax
+        run: node --check workers/planB/worker.js
+      - name: Validate D1 schema with SQLite
+        run: |
+          sqlite3 :memory: < workers/planB/schema.sql
+      - name: Test schema and approval transaction behavior
+        run: python workers/planB/tests/schema_approval_test.py
+      - name: Check isolated admin prototype
+        run: python workers/planB/tests/admin_prototype_check.py
+      - name: Exercise Worker auth routes with synthetic in-memory data
+        run: node workers/planB/tests/worker-auth-runtime-check.mjs
+      - name: Start Plan-B Worker with Wrangler in isolated local mode
+        run: npm run check:local-start
+      - name: Initialize and verify isolated local D1
+        timeout-minutes: 5
+        run: timeout 240s npm run check:local-db
