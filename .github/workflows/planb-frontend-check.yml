@@ -27,7 +27,7 @@ jobs:
           from pathlib import Path
 
           html = Path("preview/index.html").read_text(encoding="utf-8")
-          scripts = re.findall(r"<script\\b[^>]*>(.*?)</script\\s*>", html, flags=re.IGNORECASE | re.DOTALL)
+          scripts = re.findall(r"<script\b[^>]*>(.*?)</script\s*>", html, flags=re.IGNORECASE | re.DOTALL)
           if not scripts:
               raise SystemExit("No inline JavaScript found")
           Path("/tmp/chappy-frontend-inline.js").write_text(
