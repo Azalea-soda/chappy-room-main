@@ -397,7 +397,8 @@
     let sessionUserTexts = [];
     // このページを開いている間だけ、実際の会話を記憶抽出用に保持する。候補自体はWorker経由でD1に保存する。
     let extractionConversation = [];
-    let lastExtractedConversationLength = 0;    let extractionTimer = null;
+    let lastExtractedConversationLength = 0;
+    let extractionTimer = null;
     let extractionInFlight = false;
     let recognitionError = null;
     let finishTimer = null;
@@ -793,7 +794,8 @@
         throw new Error('ストリーミング応答を読み取れませんでした');
       }
 
-      const reader = response.body.getReader();      const decoder = new TextDecoder();
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
       let buffer = '';
       let fullText = '';
       let streamFinished = false;
@@ -1192,7 +1194,8 @@
           if (currentAudio) currentAudio = null;
           if (prefetchedAudio) prefetchedAudio = null;
         }
-      }    }
+      }
+    }
 
     async function getChappyResponse(userText, recognitionEndedAt = performance.now()) {
       const requestGeneration = responseGeneration;
@@ -1592,3 +1595,100 @@ function speakChappyVoice(text, callback, replyShownAt) {
       bubble.className = 'chat-bubble bubble-chappy';
       bubble.textContent = text;
       chatScrollArea.appendChild(bubble);
+      scrollToBottom();
+      return bubble;
+    }
+
+    function scrollToBottom() {
+      chatScrollArea.scrollTo({
+        top: chatScrollArea.scrollHeight,
+        behavior: 'smooth'
+      });
+    }
+
+    // 会話が45秒間ひと段落したら、直近の新しい会話だけを裏側で抽出する。
+    // 抽出はチャッピーの返答・音声再生を待たせず、失敗時の自動再試行もしない。
+    function scheduleMemoryExtraction() {
+      if (extractionTimer) clearTimeout(extractionTimer);
+      extractionTimer = setTimeout(() => {
+        extractionTimer = null;
+        if (currentState !== 'idle' || extractionInFlight) return;
+        runMemoryExtraction(true).catch(error => {
+          console.warn('[記憶抽出] 会話を妨げず終了しました（詳細非表示）');
+        });
+      }, 45000);
+    }
+
+    async function refreshMemoryCandidates() {
+      const deviceToken = localStorage.getItem(TOKEN_KEY);
+      if (!deviceToken) return;
+      const response = await fetch(API_URL + '/memory-candidates', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Authorization': 'Bearer ' + deviceToken
+        },
+        body: JSON.stringify({ action: 'list' })
+      });
+      if (!response.ok) throw new Error('記憶候補の更新に失敗しました');
+      const data = await response.json();
+      if (!Array.isArray(data.candidates)) throw new Error('記憶候補の形式が正しくありません');
+      cachedD1MemoryCandidates = data.candidates;
+    }
+
+    // 実際のマイク会話をGLMに渡し、候補はWorker経由で開発用D1へ保存する。
+    // 実際の会話をGLMに渡し、候補はWorker経由でD1へ保存する。画面にはテスト操作を表示しない。
+    async function runMemoryExtraction(automatic = false) {
+      const deviceToken = localStorage.getItem(TOKEN_KEY);
+      if (!deviceToken) {
+        console.warn('[記憶抽出] 端末登録がないため今回は終了しました。');
+        return;
+      }
+      if (currentState !== 'idle' || extractionInFlight || extractionConversation.length === 0) return;
+
+      const conversationStart = automatic ? lastExtractedConversationLength : 0;
+      const conversationSlice = extractionConversation.slice(conversationStart);
+      const actualConversation = conversationSlice.join('\\n');
+      if (!actualConversation.trim()) return;
+      if (actualConversation.length > 12000) {
+        console.warn('[記憶抽出] 会話が12,000文字を超えたため今回は終了しました。');
+        lastExtractedConversationLength = extractionConversation.length;
+        return;
+      }
+
+      extractionInFlight = true;
+      lastExtractedConversationLength = extractionConversation.length;
+      try {
+        const response = await fetch(API_URL + '/memory-extract-test', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Authorization': 'Bearer ' + deviceToken
+          },
+          body: JSON.stringify({ conversation: actualConversation })
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          console.warn('[記憶抽出] HTTP ' + response.status + '。今回は保存されていません。');
+          return;
+        }
+        const savedCandidates = Number(data.savedCandidates || 0);
+        await refreshMemoryCandidates();
+        console.log('[記憶抽出] 完了。新しい記憶候補 ' + savedCandidates + '件を保存しました。');
+      } catch (error) {
+        console.warn('[記憶抽出] 失敗。自動再試行はしません（詳細非表示）。');
+      } finally {
+        extractionInFlight = false;
+        if (extractionConversation.length > lastExtractedConversationLength) {
+          scheduleMemoryExtraction();
+        }
+      }
+    }
+
+    // ページ表示直後にD1の知識を先読みし、最初の会話での待ち時間を減らす
+    loadChappyKnowledge().catch(error => {
+      console.warn('[先読み] D1の読み込みに失敗しました。会話開始時に再試行します（詳細非表示）。');
+    });
+  </script>
+</body>
+</html>
