@@ -74,17 +74,9 @@
   <div id="message" role="status"></div>
   <a id="openChappy" href="./index.html" hidden>チャッピーを開く</a>
 
+  <script src="./worker-config.js"></script>
   <script>
-    // 実際のPlan-B接続先を確認してから設定する。空欄の間は旧TEST Workerへ接続しない。
-    const PLANB_WORKER_URL = "";
     const TOKEN_KEY = "chappy_device_token_dev";
-
-    function getPlanBWorkerUrl(path) {
-      if (!PLANB_WORKER_URL) {
-        throw new Error('Plan-B Workerの接続先がまだ設定されていません');
-      }
-      return PLANB_WORKER_URL.replace(/\/+$/, '') + path;
-    }
 
     const form = document.getElementById("registerForm");
     const passwordInput = document.getElementById("password");
@@ -113,7 +105,7 @@
       form.querySelector("button").disabled = true;
 
       try {
-        const response = await fetch(getPlanBWorkerUrl("/enroll"), {
+        const response = await fetch(window.getPlanBWorkerUrl("/enroll"), {
           method: "POST",
           headers: {
             "Content-Type": "application/json"
