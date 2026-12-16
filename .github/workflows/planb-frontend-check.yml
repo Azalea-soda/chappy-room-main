@@ -6,6 +6,8 @@ on:
       - planB-voice-integration
     paths:
       - "preview/index.html"
+      - "preview/setup.html"
+      - "preview/worker-config.js"
       - ".github/workflows/planb-frontend-check.yml"
   workflow_dispatch:
 
@@ -20,19 +22,25 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Extract inline JavaScript and check syntax
+      - name: Extract inline JavaScript and check all frontend scripts
         run: |
           python3 - <<'PY'
           import re
           from pathlib import Path
 
-          html = Path("preview/index.html").read_text(encoding="utf-8")
-          scripts = re.findall(r"<script\b[^>]*>(.*?)</script\s*>", html, flags=re.IGNORECASE | re.DOTALL)
-          if not scripts:
-              raise SystemExit("No inline JavaScript found")
-          Path("/tmp/chappy-frontend-inline.js").write_text(
-              "\n;\n".join(scripts), encoding="utf-8"
-          )
-          print(f"Extracted {len(scripts)} inline script block(s)")
+          for source in ("preview/index.html", "preview/setup.html"):
+              html = Path(source).read_text(encoding="utf-8")
+              scripts = re.findall(
+                  r"<script\\b[^>]*>(.*?)</script\\s*>",
+                  html,
+                  flags=re.IGNORECASE | re.DOTALL,
+              )
+              if not scripts:
+                  raise SystemExit(f"No inline JavaScript found in {source}")
+              target = Path("/tmp") / (Path(source).stem + "-inline.js")
+              target.write_text("\\n;\\n".join(scripts), encoding="utf-8")
+              print(f"{source}: extracted {len(scripts)} inline script block(s)")
           PY
-          node --check /tmp/chappy-frontend-inline.js
+          node --check /tmp/index-inline.js
+          node --check /tmp/setup-inline.js
+          node --check preview/worker-config.js
