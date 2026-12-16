@@ -2,7 +2,7 @@ name: Plan-B Integration Flow
 
 on:
   push:
-    branches: [planB-voice-integration]
+    branches: [planB-production-prep-2026-12-16]
     paths:
       - "workers/planB/**"
       - "package.json"
