@@ -31,14 +31,14 @@ jobs:
           for source in ("preview/index.html", "preview/setup.html"):
               html = Path(source).read_text(encoding="utf-8")
               scripts = re.findall(
-                  r"<script\\b[^>]*>(.*?)</script\\s*>",
+                  r"<script\b[^>]*>(.*?)</script\s*>",
                   html,
                   flags=re.IGNORECASE | re.DOTALL,
               )
               if not scripts:
                   raise SystemExit(f"No inline JavaScript found in {source}")
               target = Path("/tmp") / (Path(source).stem + "-inline.js")
-              target.write_text("\\n;\\n".join(scripts), encoding="utf-8")
+              target.write_text("\n;\n".join(scripts), encoding="utf-8")
               print(f"{source}: extracted {len(scripts)} inline script block(s)")
           PY
           node --check /tmp/index-inline.js
