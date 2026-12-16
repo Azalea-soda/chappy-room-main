@@ -1,6 +1,6 @@
 -- Unified Plan-B D1 schema proposal
 -- Draft only: do not apply to Cloudflare D1 until migration and UI changes are reviewed.
--- Original source rows are retained verbatim in legacy_import_records.
+-- Source rows are retained with provenance; the administrator may correct or delete them.
 -- Operational tables contain only records approved for normal Chappy use.
 
 PRAGMA foreign_keys = ON;
@@ -80,8 +80,8 @@ CREATE TABLE IF NOT EXISTS enroll_attempts (
   blocked_until TEXT
 );
 
--- Immutable source archive. source_record_id is the original ID, not the
--- operational ID. source_database + source_table + source_record_id is unique.
+-- Original source rows. source_database + source_table + source_record_id
+-- identifies the origin; source_record_id is never reused as an operational ID.
 CREATE TABLE IF NOT EXISTS legacy_import_records (
   archive_id TEXT PRIMARY KEY,
   source_database TEXT NOT NULL,
@@ -98,7 +98,9 @@ CREATE TABLE IF NOT EXISTS legacy_import_records (
   source_payload_json TEXT NOT NULL,
   review_status TEXT NOT NULL DEFAULT 'pending'
     CHECK (review_status IN ('pending', 'reviewed', 'promoted', 'ignored')),
+  revision INTEGER NOT NULL DEFAULT 1,
   imported_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
   UNIQUE (source_database, source_table, source_record_id)
 );
 
@@ -108,8 +110,83 @@ CREATE INDEX IF NOT EXISTS idx_legacy_import_review
 CREATE INDEX IF NOT EXISTS idx_legacy_import_series_id
   ON legacy_import_records (series, source_record_id);
 
--- Preserve the highest historical ID when an original row is archived.
--- This prevents a deleted or unpromoted historical ID from being reused.
+-- Audit trail: before-images remain available when the administrator edits or deletes
+-- an archive row. This does NOT block administrator changes to the source archive.
+CREATE TABLE IF NOT EXISTS legacy_import_change_log (
+  change_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  archive_id TEXT NOT NULL,
+  action TEXT NOT NULL CHECK (action IN ('UPDATE', 'DELETE')),
+  changed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  changed_by TEXT NOT NULL DEFAULT 'admin',
+  old_record_json TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_legacy_import_change_log_archive
+  ON legacy_import_change_log (archive_id, change_id DESC);
+
+CREATE TRIGGER IF NOT EXISTS trg_legacy_import_log_update
+BEFORE UPDATE ON legacy_import_records
+BEGIN
+  INSERT INTO legacy_import_change_log
+    (archive_id, action, changed_by, old_record_json)
+  VALUES (
+    OLD.archive_id,
+    'UPDATE',
+    'admin',
+    json_object(
+      'archive_id', OLD.archive_id,
+      'source_database', OLD.source_database,
+      'source_table', OLD.source_table,
+      'source_record_id', OLD.source_record_id,
+      'record_kind', OLD.record_kind,
+      'series', OLD.series,
+      'source_category', OLD.source_category,
+      'source_drawer_name', OLD.source_drawer_name,
+      'source_content', OLD.source_content,
+      'source_status', OLD.source_status,
+      'source_created_at', OLD.source_created_at,
+      'source_updated_at', OLD.source_updated_at,
+      'source_payload_json', OLD.source_payload_json,
+      'review_status', OLD.review_status,
+      'revision', OLD.revision,
+      'imported_at', OLD.imported_at,
+      'updated_at', OLD.updated_at
+    )
+  );
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_legacy_import_log_delete
+BEFORE DELETE ON legacy_import_records
+BEGIN
+  INSERT INTO legacy_import_change_log
+    (archive_id, action, changed_by, old_record_json)
+  VALUES (
+    OLD.archive_id,
+    'DELETE',
+    'admin',
+    json_object(
+      'archive_id', OLD.archive_id,
+      'source_database', OLD.source_database,
+      'source_table', OLD.source_table,
+      'source_record_id', OLD.source_record_id,
+      'record_kind', OLD.record_kind,
+      'series', OLD.series,
+      'source_category', OLD.source_category,
+      'source_drawer_name', OLD.source_drawer_name,
+      'source_content', OLD.source_content,
+      'source_status', OLD.source_status,
+      'source_created_at', OLD.source_created_at,
+      'source_updated_at', OLD.source_updated_at,
+      'source_payload_json', OLD.source_payload_json,
+      'review_status', OLD.review_status,
+      'revision', OLD.revision,
+      'imported_at', OLD.imported_at,
+      'updated_at', OLD.updated_at
+    )
+  );
+END;
+
+-- Keep a permanent high-water mark: deleting an archive row never frees its ID.
 CREATE TRIGGER IF NOT EXISTS trg_legacy_import_highwater
 AFTER INSERT ON legacy_import_records
 WHEN NEW.series IS NOT NULL
@@ -124,20 +201,7 @@ BEGIN
     last_number = MAX(last_number, excluded.last_number);
 END;
 
--- The archive is append-only; corrections belong in review/operational records.
-CREATE TRIGGER IF NOT EXISTS trg_legacy_import_no_update
-BEFORE UPDATE ON legacy_import_records
-BEGIN
-  SELECT RAISE(ABORT, 'legacy_import_records is immutable');
-END;
-
-CREATE TRIGGER IF NOT EXISTS trg_legacy_import_no_delete
-BEFORE DELETE ON legacy_import_records
-BEGIN
-  SELECT RAISE(ABORT, 'legacy_import_records is immutable');
-END;
-
--- Review inbox. Provenance and original state survive promotion/review.
+-- Review inbox keeps origin and original state, including blank drawer names.
 CREATE TABLE IF NOT EXISTS pending_memory_items (
   id TEXT PRIMARY KEY,
   fingerprint TEXT NOT NULL UNIQUE,
