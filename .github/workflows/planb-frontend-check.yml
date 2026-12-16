@@ -28,14 +28,14 @@ jobs:
 
           html = Path("preview/index.html").read_text(encoding="utf-8")
           scripts = re.findall(
-              r"<script\\b(?![^>]*\\bsrc\\s*=)[^>]*>(.*?)</script\\s*>",
+              r"<script\b(?![^>]*\bsrc\s*=)[^>]*>(.*?)</script\s*>",
               html,
               flags=re.IGNORECASE | re.DOTALL,
           )
           if not scripts:
               raise SystemExit("No inline JavaScript found")
           Path("/tmp/chappy-frontend-inline.js").write_text(
-              "\\n;\\n".join(scripts), encoding="utf-8"
+              "\n;\n".join(scripts), encoding="utf-8"
           )
           print(f"Extracted {len(scripts)} inline script block(s)")
           PY
