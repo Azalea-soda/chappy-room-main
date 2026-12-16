@@ -1,0 +1,30 @@
+name: Plan-B Integration Flow
+
+on:
+  push:
+    branches: [planB-build]
+    paths:
+      - "workers/planB/**"
+      - "package.json"
+      - ".github/workflows/planb-integration-flow.yml"
+  pull_request:
+    paths:
+      - "workers/planB/**"
+      - "package.json"
+      - ".github/workflows/planb-integration-flow.yml"
+
+jobs:
+  local-integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check Worker and integration harness syntax
+        run: |
+          node --check workers/planB/worker.js
+          node --check workers/planB/tests/integration-worker.js
+          node --check workers/planB/tests/integration-flow-check.mjs
+      - name: Run isolated local conversation integration
+        run: node workers/planB/tests/integration-flow-check.mjs
