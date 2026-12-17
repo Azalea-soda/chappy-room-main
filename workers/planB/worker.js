@@ -70,7 +70,7 @@ function normalizeDrawerNameKey(value) {
   return String(value ?? "")
     .normalize("NFKC")
     .toLocaleLowerCase("ja")
-    .replace(/\\s+/gu, "")
+    .replace(/\s+/gu, "")
     .replace(/[ァ-ヶ]/gu, (character) =>
       String.fromCharCode(character.charCodeAt(0) - 0x60)
     );
