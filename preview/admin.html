@@ -250,8 +250,18 @@
   }
   let pendingCandidates = [];
   async function loadPendingCandidates() {
-    const data = await api('/admin/memory-candidates', { action: 'list' });
-    pendingCandidates = Array.isArray(data.candidates) ? data.candidates : [];
+    const data = await api('/admin/pending-memory-items', { action: 'list' });
+    pendingCandidates = (Array.isArray(data.items) ? data.items : []).map(item => ({
+      id: item.id,
+      domain: item.domain,
+      type: item.item_type,
+      category: item.category,
+      drawer_name: item.drawer_name,
+      content: item.content_original,
+      target_id: item.target_record_id,
+      reason: item.reason,
+      origin_label: item.origin_label
+    }));
     renderPendingCandidates();
   }
   function renderPendingCandidates() {
@@ -270,8 +280,10 @@
 
       const meta = document.createElement('div');
       meta.className = 'record-meta';
-      const typeNames = { new: '新規', add: '既存記憶へ追加', correction: '訂正候補', duplicate: '重複候補', confirm: '再確認候補' };
-      meta.textContent = (typeNames[candidate.type] || candidate.type) + ' ／ ' +
+      const typeNames = { new: '新規', import: '取り込み', add: '既存記憶へ追加', correction: '訂正候補', duplicate: '重複候補', confirm: '再確認候補' };
+      const domainNames = { mother: 'お母さん', chappy: 'チャッピー', fixed_rule: '固定ルール', unknown: '出所不明' };
+      meta.textContent = (domainNames[candidate.domain] || candidate.domain || '分類不明') + ' ／ ' +
+        (typeNames[candidate.type] || candidate.type) + ' ／ ' +
         (candidate.category || '') + ' ／ ' + (candidate.drawer_name || '');
 
       const body = document.createElement('p');
@@ -284,17 +296,18 @@
 
       const actions = document.createElement('div');
       actions.className = 'record-actions';
+      const canRegister = ['mother', 'chappy', 'fixed_rule'].includes(candidate.domain) &&
+        ['new', 'import', 'add', 'correction'].includes(candidate.type);
       const approve = makeButton(
-        ['new', 'add', 'correction'].includes(candidate.type)
-          ? (candidate.type === 'new' ? '正式な記憶に追加' : candidate.type === 'add' ? '既存記憶に追記' : '既存の記憶を修正')
-          : '確認済みにする',
+        canRegister ? (candidate.type === 'add' ? '既存記録に追記' : candidate.type === 'correction' ? '既存記録を修正' : '正式な記録に登録')
+          : candidate.domain === 'unknown' ? '確認して閉じる' : '確認済みにする',
         '', async () => { await approveCandidate(candidate); }
       );
       const reject = makeButton('候補を閉じる', 'secondary', async () => {
         try {
-          await api('/admin/memory-candidates', { action: 'status', id: candidate.id, status: 'ignored' });
+          await api('/admin/pending-memory-items', { action: 'status', id: candidate.id, status: 'ignored' });
           await loadPendingCandidates();
-          setMessage('候補を一覧から閉じたよ。正式な記憶は変更していないよ。');
+          setMessage('候補を一覧から閉じたよ。正式な記録は変更していないよ。');
         } catch (error) { setMessage(error.message); }
       });
       actions.append(approve, reject);
@@ -303,49 +316,24 @@
     });
   }
   async function approveCandidate(candidate) {
-    if (!['new', 'add', 'correction'].includes(candidate.type)) {
-      try {
-        await api('/admin/memory-candidates', { action: 'status', id: candidate.id, status: 'reviewed' });
-        await loadPendingCandidates();
-        setMessage('候補を確認済みにしたよ。正式な記憶は変更していないよ。');
-      } catch (error) { setMessage(error.message); }
-      return;
-    }
-    if (activeRoom !== 'mother_memories') {
-      setMessage('正式な記憶に登録するには「M：お母さん」タブを選んでね。');
-      return;
-    }
     try {
-      if (candidate.type === 'new') {
-        await api('/admin/records', {
-          action: 'create', room: 'mother_memories',
-          category: candidate.category, drawer_name: candidate.drawer_name, content: candidate.content
-        });
-      } else if (candidate.type === 'add' || candidate.type === 'correction') {
-        const target = currentRecords.find(record => record.id === candidate.target_id);
-        if (!target) {
-          setMessage('対象の既存記憶が見つからないよ。一覧を更新して確認してね。');
-          return;
-        }
-        if (candidate.type === 'add') {
-          await api('/admin/records', {
-            action: 'append', room: 'mother_memories', id: target.id, content: candidate.content
-          });
-        } else {
-          if (!window.confirm('既存の内容を候補の文章に置き換えるよ。元の内容は上書きされるけど、いい？')) return;
-          await api('/admin/records', {
-            action: 'update', room: 'mother_memories', id: target.id,
-            category: target.category, drawer_name: target.drawer_name, content: candidate.content
-          });
-        }
-      } else {
-        setMessage('この候補は自動保存の対象外だよ。確認してから候補を閉じてね。');
+      if (candidate.domain === 'unknown' || !['new', 'import', 'add', 'correction'].includes(candidate.type)) {
+        await api('/admin/pending-memory-items', { action: 'status', id: candidate.id, status: 'reviewed' });
+        await loadPendingCandidates();
+        setMessage(candidate.domain === 'unknown'
+          ? '出所不明の候補を確認済みにしたよ。正式な記録には登録していないよ。'
+          : '候補を確認済みにしたよ。正式な記録は変更していないよ。');
         return;
       }
-      await api('/admin/memory-candidates', { action: 'status', id: candidate.id, status: 'registered' });
+      const result = await api('/admin/pending-memory-items', { action: 'approve', id: candidate.id });
       await loadPendingCandidates();
-      await loadRecords();
-      setMessage('正式な記憶に登録したよ。');
+      const roomForDomain = {
+        mother: 'mother_memories',
+        chappy: 'chappy_profile',
+        fixed_rule: 'fixed_rules'
+      };
+      if (roomForDomain[candidate.domain] === activeRoom) await loadRecords();
+      setMessage('正式な記録に登録したよ（' + (result.recordId || '完了') + '）。');
     } catch (error) { setMessage(error.message); }
   }
 
