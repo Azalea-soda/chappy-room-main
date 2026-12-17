@@ -265,7 +265,7 @@ console.log("PASS: local-only mode blocks chat, speech synthesis, and memory ext
   const contextRows = {
     fixed_rules: [{ id: "FR001", category: "会話", content: "自然に話す" }],
     chappy_profile: [{ id: "C001", category: "性格", drawer_name: "話し方", content: "やさしい" }],
-    mother_memories: [{ id: "M001", category: "好きなもの", drawer_name: "花", content: "季節の花が好き" }],
+    mother_memories: [{ id: "M001", category: "好きなもの", drawer_name: "たけのこ", content: "たけのこが好き" }],
     pending_memory_items: [{
       id: "P001", domain: "mother", item_type: "new",
       category: "好きなもの", drawer_name: "花", content_original: "チューリップも好き",
@@ -298,7 +298,7 @@ console.log("PASS: local-only mode blocks chat, speech synthesis, and memory ext
           const [id, fingerprint, domain, itemType, category, drawer, content, target, reason, origin, createdAt] = values;
           if (stored.has(fingerprint)) return { meta: { changes: 0 } };
           stored.set(fingerprint, { id, fingerprint, domain, itemType, category, drawer, content, target, reason, origin, createdAt, status: "new" });
-          writes.push({ domain, itemType, content });
+          writes.push({ domain, itemType, drawer, content });
           return { meta: { changes: 1 } };
         },
       };
@@ -309,8 +309,8 @@ console.log("PASS: local-only mode blocks chat, speech synthesis, and memory ext
     domain: "mother",
     item_type: "new",
     category: "好きなもの",
-    drawer_name: "花",
-    content_original: "庭で育てたチューリップが咲いた",
+    drawer_name: "タケノコ",
+    content_original: "お母さんはたけのこを食べた",
     target_record_id: null,
     reason: "本人が話した日常の出来事",
   };
@@ -318,7 +318,8 @@ console.log("PASS: local-only mode blocks chat, speech synthesis, and memory ext
     async run(model, input) {
       assert.equal(model, "@cf/zai-org/glm-4.7-flash");
       const prompt = input.messages.map(item => item.content).join("\\n");
-      assert.match(prompt, /庭で育てたチューリップが咲いた/);
+      assert.match(prompt, /たけのこが好き/);
+      assert.match(prompt, /お母さんはたけのこを食べた/);
       assert.match(prompt, /正式登録前の既存候補/);
       return { response: JSON.stringify({ items: [modelCandidate] }) };
     },
@@ -342,6 +343,8 @@ console.log("PASS: local-only mode blocks chat, speech synthesis, and memory ext
   assert.equal(stored.size, 1);
   assert.equal(writes.length, 1);
   assert.equal(writes[0].content, modelCandidate.content_original);
+  assert.equal(writes[0].drawer, "たけのこ", "AI kana variant must be saved with the existing canonical drawer label");
+  assert.equal(contextRows.mother_memories[0].drawer_name, "たけのこ", "Existing confirmed memory must remain unchanged");
 
   // The exact same model result is safely suppressed by the D1 fingerprint.
   const second = await call("/memory-extract", options);
