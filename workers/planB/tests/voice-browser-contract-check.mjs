@@ -89,6 +89,7 @@ class SyntheticAudio {
 }
 
 const context = {
+  TOKEN_KEY: "chappy_device_token_dev",
   localStorage: { getItem(key) { return key === "chappy_device_token_dev" ? "synthetic-device-token" : null; } },
   window: { getPlanBWorkerUrl(path) { return "https://planb-isolated.invalid" + path; } },
   fetch: async (url, init) => {
