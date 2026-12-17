@@ -47,7 +47,7 @@ function section(startMarker, endMarker) {
     resultIndex: 0,
     results: [{ isFinal: true, 0: { transcript: "こんにちは" } }],
   });
-  assert.deepEqual(context.sessionUserTexts, ["こんにちは"]);
+  assert.equal(Array.from(context.sessionUserTexts).join("|"), "こんにちは");
   assert.equal(shownText, "こんにちは");
   context.recognition.onend();
   assert.equal(finished, 1);
