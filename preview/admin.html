@@ -68,6 +68,7 @@
     .candidate-card { padding: 8px 0; border-bottom: 1px solid #eadcc9; }
     .candidate-card:last-child { border-bottom: 0; }
     .candidate-card .record-content { margin: 5px 0; }
+    .candidate-origin, .record-origin { color: #8a7b6b; font-size: .76rem; line-height: 1.35; margin: 2px 0 4px; }
     .section-toggle {
       display: flex; justify-content: space-between; align-items: center; gap: 12px;
       width: 100%; margin: 0; padding: 0; border: 0; border-radius: 0;
@@ -281,10 +282,16 @@
       const meta = document.createElement('div');
       meta.className = 'record-meta';
       const typeNames = { new: '新規', import: '取り込み', add: '既存記憶へ追加', correction: '訂正候補', duplicate: '重複候補', confirm: '再確認候補' };
-      const domainNames = { mother: 'お母さん', chappy: 'チャッピー', fixed_rule: '固定ルール', unknown: '出所不明' };
+      const domainNames = { mother: 'お母さん', chappy: 'チャッピー', fixed_rule: '固定ルール', unknown: '保存先未確定' };
       meta.textContent = (domainNames[candidate.domain] || candidate.domain || '分類不明') + ' ／ ' +
         (typeNames[candidate.type] || candidate.type) + ' ／ ' +
         (candidate.category || '') + ' ／ ' + (candidate.drawer_name || '');
+
+      const origin = document.createElement('p');
+      origin.className = 'candidate-origin';
+      const originLabel = candidate.origin_label === '会話から抽出'
+        ? '会話から自動抽出' : (candidate.origin_label || '出所不明');
+      origin.textContent = '出所：' + originLabel;
 
       const body = document.createElement('p');
       body.className = 'record-content';
@@ -311,7 +318,7 @@
         } catch (error) { setMessage(error.message); }
       });
       actions.append(approve, reject);
-      card.append(meta, body, reason, actions);
+      card.append(meta, origin, body, reason, actions);
       pendingCandidatesEl.append(card);
     });
   }
@@ -425,6 +432,10 @@
         (activeRoom === 'fixed_rules' ? '' : ' ／ ' + (record.drawer_name || '引き出し未設定')) +
         ' ／ ' + (record.status || '');
 
+      const origin = document.createElement('div');
+      origin.className = 'record-origin';
+      origin.textContent = '出所：' + (record.origin_label || '出所不明');
+
       const editActions = document.createElement('div');
       editActions.className = 'record-edit-actions';
       editActions.append(
@@ -479,7 +490,7 @@
       bodyRow.className = 'record-body-row';
       bodyRow.append(contentWrap, statusActions);
 
-      card.append(head, bodyRow);
+      card.append(head, origin, bodyRow);
       recordsEl.append(card);
       if (body.scrollWidth > body.clientWidth + 1) {
         expandButton.hidden = false;
