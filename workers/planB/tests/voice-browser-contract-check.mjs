@@ -101,6 +101,7 @@ const context = {
   },
   voiceObjectUrls: new WeakMap(),
   Blob,
+  AbortController,
   URL: {
     createObjectURL(blob) { assert.ok(blob.size > 0); return "blob:synthetic-chappy-audio"; },
     revokeObjectURL(url) { revoked.push(url); },
