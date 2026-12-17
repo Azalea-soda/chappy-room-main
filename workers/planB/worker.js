@@ -66,6 +66,35 @@ function validText(value, max = 10_000) {
     value.length <= max;
 }
 
+function normalizeDrawerNameKey(value) {
+  return String(value ?? "")
+    .normalize("NFKC")
+    .toLocaleLowerCase("ja")
+    .replace(/\\s+/gu, "")
+    .replace(/[ァ-ヶ]/gu, (character) =>
+      String.fromCharCode(character.charCodeAt(0) - 0x60)
+    );
+}
+
+// Reuse an existing official drawer label only when the spelling difference
+// is deterministic. Semantic guesses remain for the extraction model/admin review.
+function resolveExistingDrawerName(candidate, existingRows) {
+  const trimmed = typeof candidate === "string" ? candidate.trim() : "";
+  if (!trimmed) return trimmed;
+
+  const names = [...new Set((existingRows || [])
+    .map((row) => typeof row?.drawer_name === "string" ? row.drawer_name.trim() : "")
+    .filter(Boolean))];
+
+  const exact = names.find((name) => name === trimmed);
+  if (exact) return exact;
+
+  const key = normalizeDrawerNameKey(trimmed);
+  if (!key) return trimmed;
+  const matches = names.filter((name) => normalizeDrawerNameKey(name) === key);
+  return matches.length === 1 ? matches[0] : trimmed;
+}
+
 async function hashClientIp(ip, purpose, secret) {
   const key = await crypto.subtle.importKey(
     "raw",
@@ -602,7 +631,7 @@ async function handleMemoryExtract(body, env, cors) {
     "日常の小さな出来事も、後で会話のきっかけになる具体的な内容なら候補にしてください。重大な出来事だけに限定しないでください。ただし、その場限りの一時情報や単なる雑談は記憶にしないでください。",
     "出来事そのものと、お母さん自身の気持ち・感想・理由・評価は分けてください。本人が実際に話していない感情や理由を推測して作ってはいけません。出来事だけが語られた場合は出来事だけを候補にし、気持ちが語られていなければ感情の候補を作らないでください。",
     "チャッピーの質問や発言を、お母さん自身の経験・気持ちとして登録してはいけません。音声認識の誤りが疑われる語句も事実として登録しないでください。",
-    "drawer_nameは既存の引き出し名を優先してください。新規の場合は内容に即した具体的な名前にし、仮名・説明文・空欄を出さないでください。適切に判断できない場合は候補を無理に作らないでください。",
+    "drawer_nameは既存の引き出し名を優先してください。同じ話題を指す既存名がある場合は、その名前を一字一句同じに使い、別表記を新しく作らないでください。ひらがな/カタカナ、全角/半角、空白、「〜について」の有無だけで別名にしないでください。ただし意味が似ているだけで別の話題は統合しないでください。新規の場合は内容に即した具体的な名前にし、仮名・説明文・空欄を出さないでください。適切に判断できない場合は候補を無理に作らないでください。",
     "unknownの候補は正式登録できない前提で、origin_labelは保存側で「出所不明」とします。duplicateとconfirmも自動で正式登録される候補ではありません。"
   ].join("\n");
   const userPrompt = [
@@ -647,7 +676,13 @@ async function handleMemoryExtract(body, env, cors) {
     if (!item || !domains.has(item.domain) || !types.has(item.item_type) ||
         !validText(item.content_original, 10000)) continue;
     const category = typeof item.category === "string" ? item.category.slice(0, 100) : "";
-    const drawer = typeof item.drawer_name === "string" ? item.drawer_name.slice(0, 200) : "";
+    const rawDrawer = typeof item.drawer_name === "string" ? item.drawer_name.slice(0, 200) : "";
+    const existingDrawerRows = item.domain === "mother"
+      ? memoriesResult.results || []
+      : item.domain === "chappy" ? profileResult.results || [] : [];
+    const drawer = item.domain === "mother" || item.domain === "chappy"
+      ? resolveExistingDrawerName(rawDrawer, existingDrawerRows)
+      : rawDrawer;
     const target = validText(item.target_record_id, 100) ? item.target_record_id : null;
     const reason = typeof item.reason === "string" ? item.reason.slice(0, 500) : "";
     const origin = item.domain === "unknown" ? "出所不明" : "会話から抽出";
