@@ -99,6 +99,8 @@ const context = {
       async blob() { return new Blob([new Uint8Array([0x49, 0x44, 0x33])], { type: "audio/mpeg" }); },
     };
   },
+  voiceObjectUrls: new WeakMap(),
+  Blob,
   URL: {
     createObjectURL(blob) { assert.ok(blob.size > 0); return "blob:synthetic-chappy-audio"; },
     revokeObjectURL(url) { revoked.push(url); },
