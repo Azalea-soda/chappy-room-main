@@ -319,7 +319,7 @@ console.log("PASS: local-only mode blocks chat, speech synthesis, and memory ext
       assert.equal(model, "@cf/zai-org/glm-4.7-flash");
       const prompt = input.messages.map(item => item.content).join("\\n");
       assert.match(prompt, /たけのこが好き/);
-      assert.match(prompt, /お母さんはたけのこを食べた/);
+      assert.match(prompt, /庭で育てたチューリップが咲いた/);
       assert.match(prompt, /正式登録前の既存候補/);
       return { response: JSON.stringify({ items: [modelCandidate] }) };
     },
