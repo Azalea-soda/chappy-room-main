@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - planB-production-prep-2026-12-16
+      - planB-drawer-name-normalization
   pull_request:
     branches:
       - planB-production-prep-2026-12-16
+      - planB-drawer-name-normalization
 
 jobs:
   syntax:
@@ -33,7 +35,7 @@ jobs:
       - name: Exercise Worker auth routes with synthetic in-memory data
         run: node workers/planB/tests/worker-auth-runtime-check.mjs
       - name: Start Plan-B Worker with Wrangler in isolated local mode
-        run: npm run check:local-start
+        run: node workers/planB/tests/wrangler-local-start-check.mjs
       - name: Initialize and verify isolated local D1
         timeout-minutes: 5
-        run: timeout 240s npm run check:local-db
+        run: timeout 240s node workers/planB/tests/local-d1-init-check.mjs
