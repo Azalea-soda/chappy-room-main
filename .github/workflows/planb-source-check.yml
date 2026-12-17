@@ -20,6 +20,8 @@ jobs:
           node-version: 22
       - name: Check Worker syntax
         run: node --check workers/planB/worker.js
+      - name: Test drawer-name normalization
+        run: node workers/planB/tests/drawer-name-normalization-check.mjs
       - name: Validate D1 schema with SQLite
         run: |
           sqlite3 :memory: < workers/planB/schema.sql
