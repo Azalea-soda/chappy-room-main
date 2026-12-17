@@ -465,7 +465,6 @@
     let cachedD1FixedRules = [];
     let cachedD1Memories = [];
     let cachedD1ChappyProfile = [];
-    let cachedD1MemoryCandidates = [];
     let d1KnowledgeLoaded = false;
     let d1KnowledgePromise = null;
 
@@ -500,22 +499,18 @@
       const results = await Promise.all([
         requestWorkerList('/fixed-rules'),
         requestWorkerList('/memories'),
-        requestWorkerList('/chappy-profile'),
-        requestWorkerList('/memory-candidates')
+        requestWorkerList('/chappy-profile')
       ]);
       const rulesData = results[0];
       const memoriesData = results[1];
       const profileData = results[2];
-      const candidatesData = results[3];
       if (!Array.isArray(rulesData && rulesData.fixedRules)) throw new Error('D1の固定ルールを正しく読み込めませんでした');
       if (!Array.isArray(memoriesData && memoriesData.memories)) throw new Error('D1のお母さんの記憶を正しく読み込めませんでした');
       if (!Array.isArray(profileData && profileData.profile)) throw new Error('D1のチャッピープロフィールを正しく読み込めませんでした');
-      if (!Array.isArray(candidatesData && candidatesData.candidates)) throw new Error('D1の記憶候補を正しく読み込めませんでした');
       if (rulesData.fixedRules.length === 0) throw new Error('D1に継続中の固定ルールがありません');
       cachedD1FixedRules = rulesData.fixedRules;
       cachedD1Memories = memoriesData.memories;
       cachedD1ChappyProfile = profileData.profile;
-      cachedD1MemoryCandidates = candidatesData.candidates;
       d1KnowledgeLoaded = true;
       console.log('[計測] D1 3テーブル合計: ' + Math.round(performance.now() - totalStartedAt) + 'ms');
       })();
@@ -551,10 +546,6 @@
         '',
         '【チャッピー自身の成長プロフィール】',
         chappyProfile.join('\n') || 'まだ記録はありません',
-        '',
-        '【会話から届いた記憶候補（まだ正式登録前だが、会話の参考にしてよい情報）】',
-        cachedD1MemoryCandidates.map(candidate => '[' + candidate.type + '／' + candidate.category + '／' + candidate.drawer_name + '] ' + candidate.content).join('\n') || '現在、未確認の候補はありません',
-        '候補は確定した正式記憶ではありません。会話で自然に参考にしてよいですが、断定せず、必要ならお母さんに確認してください。候補と正式記憶が食い違う場合は正式記憶を優先してください。',
         '',
         '【記憶の確かさ】',
         '・お母さんの具体的な好みや事実は、読み込んだ記憶に明記されている場合だけ、知っていることとして答えてください。',
@@ -1613,23 +1604,6 @@ function speakChappyVoice(text, callback, replyShownAt) {
       }, 45000);
     }
 
-    async function refreshMemoryCandidates() {
-      const deviceToken = localStorage.getItem(TOKEN_KEY);
-      if (!deviceToken) return;
-      const response = await fetch(window.getPlanBWorkerUrl('/memory-candidates'), {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json; charset=utf-8',
-          'Authorization': 'Bearer ' + deviceToken
-        },
-        body: JSON.stringify({ action: 'list' })
-      });
-      if (!response.ok) throw new Error('記憶候補の更新に失敗しました');
-      const data = await response.json();
-      if (!Array.isArray(data.candidates)) throw new Error('記憶候補の形式が正しくありません');
-      cachedD1MemoryCandidates = data.candidates;
-    }
-
     // 実際の会話をPlan-B Workerへ渡し、抽出結果は承認待ち候補としてD1へ保存する。
     async function runMemoryExtraction(automatic = false) {
       const deviceToken = localStorage.getItem(TOKEN_KEY);
@@ -1666,7 +1640,6 @@ function speakChappyVoice(text, callback, replyShownAt) {
           return;
         }
         const savedCandidates = Number(data.savedCandidates || 0);
-        await refreshMemoryCandidates();
         console.log('[記憶抽出] 完了。新しい記憶候補 ' + savedCandidates + '件を保存しました。');
       } catch (error) {
         console.warn('[記憶抽出] 失敗。自動再試行はしません（詳細非表示）。');
