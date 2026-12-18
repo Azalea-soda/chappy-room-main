@@ -164,9 +164,9 @@
 <script>
 (() => {
   'use strict';
-  // 本番D1への誤接続を防ぐため、テスト専用Workerが用意できるまで接続先は空にする。
-  // 接続先を設定する際も、本番Worker URLは絶対に指定しない。
-  const API_URL = 'https://chappy-memory-admin-test.nanami-moca.workers.dev';
+  // Plan-Bの管理API接続先が確定・検証されるまで、管理画面は未接続にする。
+  // 古いTEST Workerにも本番Workerにも接続しない。
+  const API_URL = '';
   const TOKEN_KEY = 'chappy_admin_session';
   const PENDING_KEY = 'chappy_memory_candidates_dev';
   const pendingCandidatesEl = document.getElementById('pendingCandidates');
@@ -233,7 +233,7 @@
     cancelEditButton.hidden = true;
   }
   async function api(path, body, token = adminToken) {
-    if (!API_URL) throw new Error('安全確認中だよ。テスト専用Workerが接続されるまで、管理機能はまだ使えないよ。');
+    if (!API_URL) throw new Error('安全確認中だよ。Plan-Bの管理接続先が確定するまで、管理機能はまだ使えないよ。');
     const response = await fetch(API_URL + path, {
       method: 'POST',
       headers: {
