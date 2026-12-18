@@ -435,7 +435,7 @@ async function handleCandidates(body, env, cors, admin = false) {
     // Pending fixed rules and unknown-origin items remain admin-only until reviewed.
     const sql = admin
       ? "SELECT id, type, category, drawer_name, content, target_id, reason, created_at, status FROM memory_candidates WHERE status = 'new' ORDER BY created_at DESC LIMIT 200"
-      : "SELECT id, item_type AS type, category, drawer_name, content_original AS content, target_record_id AS target_id, reason, created_at FROM pending_memory_items WHERE status = 'new' AND domain IN ('mother', 'chappy') ORDER BY created_at DESC LIMIT 100";
+      : "SELECT id, domain, item_type AS type, category, drawer_name, content_original AS content, target_record_id AS target_id, reason, source_kind, origin_label, created_at FROM pending_memory_items WHERE status = 'new' AND domain IN ('mother', 'chappy') ORDER BY created_at DESC LIMIT 100";
     const result = await env.DB.prepare(sql).all();
     return json({ success: true, candidates: result.results || [] }, 200, cors);
   }
