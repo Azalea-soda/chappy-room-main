@@ -149,6 +149,55 @@ assert.equal((await call("/admin/records", {
 })).status, 200);
 
 
+
+{
+  const visibleCandidates = [
+    { id: "P-M-001", domain: "mother", type: "new", category: "好きなもの", drawer_name: "花", content: "架空の母親候補", source_kind: "conversation", origin_label: "会話から自動抽出" },
+    { id: "P-C-001", domain: "chappy", type: "correction", category: "話し方", drawer_name: "口調", content: "架空のチャッピー候補", source_kind: "conversation", origin_label: "会話から自動抽出" },
+  ];
+  const candidateDb = {
+    prepare(sql) {
+      let values = [];
+      const statement = {
+        bind(...args) { values = args; return statement; },
+        async first() {
+          if (sql.includes("FROM device_tokens")) {
+            const [tokenHash] = values;
+            return tokenHash === hash(deviceToken) ? { id: "synthetic-device" } : null;
+          }
+          throw new Error("Unexpected first() SQL in pending-candidate check");
+        },
+        async all() {
+          assert.match(sql, /FROM pending_memory_items/);
+          assert.match(sql, /status = 'new'/);
+          assert.match(sql, /domain IN \\(\s*'mother',\s*'chappy'\\s*\\)/);
+          assert.match(sql, /source_kind/);
+          assert.match(sql, /origin_label/);
+          return { results: visibleCandidates };
+        },
+        async run() {
+          throw new Error("Device candidate-list route must never write to D1");
+        },
+      };
+      return statement;
+    },
+  };
+  assert.equal((await call("/memory-candidates", { db: candidateDb })).status, 401);
+  const response = await call("/memory-candidates", {
+    token: deviceToken, db: candidateDb, body: { action: "list" },
+  });
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.deepEqual(data.candidates.map(item => item.domain), ["mother", "chappy"]);
+  assert.equal(data.candidates[0].origin_label, "会話から自動抽出");
+  assert.equal(data.candidates[1].source_kind, "conversation");
+  const mutation = await call("/memory-candidates", {
+    token: deviceToken, db: candidateDb, body: { action: "status", id: "P-M-001", status: "registered" },
+  });
+  assert.equal(mutation.status, 400);
+  console.log("PASS: tentative M/C candidates require device auth, expose provenance, remain read-only, and exclude fixed_rule/unknown domains.");
+}
+
 console.log("PASS: actual Plan-B Worker fetch handler enforces synthetic device/admin auth, revocation/expiry, CORS, preflight, and public health behavior.");
 
 // Voice synthesis privacy contract: verify the real /speak route sends text in
