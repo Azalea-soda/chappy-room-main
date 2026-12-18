@@ -68,7 +68,6 @@
     .candidate-card { padding: 8px 0; border-bottom: 1px solid #eadcc9; }
     .candidate-card:last-child { border-bottom: 0; }
     .candidate-card .record-content { margin: 5px 0; }
-    .candidate-origin, .record-origin { color: #8a7b6b; font-size: .76rem; line-height: 1.35; margin: 2px 0 4px; }
     .section-toggle {
       display: flex; justify-content: space-between; align-items: center; gap: 12px;
       width: 100%; margin: 0; padding: 0; border: 0; border-radius: 0;
@@ -162,11 +161,12 @@
 
   <p id="message" role="status" aria-live="polite"></p>
 </main>
-<script src="./worker-config.js"></script>
 <script>
 (() => {
   'use strict';
-  // Shared Plan-B URL is configured only after the production Worker is deployed and verified.
+  // 本番D1への誤接続を防ぐため、テスト専用Workerが用意できるまで接続先は空にする。
+  // 接続先を設定する際も、本番Worker URLは絶対に指定しない。
+  const API_URL = 'https://chappy-memory-admin-test.nanami-moca.workers.dev';
   const TOKEN_KEY = 'chappy_admin_session';
   const PENDING_KEY = 'chappy_memory_candidates_dev';
   const pendingCandidatesEl = document.getElementById('pendingCandidates');
@@ -233,8 +233,8 @@
     cancelEditButton.hidden = true;
   }
   async function api(path, body, token = adminToken) {
-    if (typeof window.getPlanBWorkerUrl !== 'function') throw new Error('Plan-B Workerの接続設定が読み込まれていません');
-    const response = await fetch(window.getPlanBWorkerUrl(path), {
+    if (!API_URL) throw new Error('安全確認中だよ。テスト専用Workerが接続されるまで、管理機能はまだ使えないよ。');
+    const response = await fetch(API_URL + path, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
@@ -251,18 +251,8 @@
   }
   let pendingCandidates = [];
   async function loadPendingCandidates() {
-    const data = await api('/admin/pending-memory-items', { action: 'list' });
-    pendingCandidates = (Array.isArray(data.items) ? data.items : []).map(item => ({
-      id: item.id,
-      domain: item.domain,
-      type: item.item_type,
-      category: item.category,
-      drawer_name: item.drawer_name,
-      content: item.content_original,
-      target_id: item.target_record_id,
-      reason: item.reason,
-      origin_label: item.origin_label
-    }));
+    const data = await api('/admin/memory-candidates', { action: 'list' });
+    pendingCandidates = Array.isArray(data.candidates) ? data.candidates : [];
     renderPendingCandidates();
   }
   function renderPendingCandidates() {
@@ -281,17 +271,9 @@
 
       const meta = document.createElement('div');
       meta.className = 'record-meta';
-      const typeNames = { new: '新規', import: '取り込み', add: '既存記憶へ追加', correction: '訂正候補', duplicate: '重複候補', confirm: '再確認候補' };
-      const domainNames = { mother: 'お母さん', chappy: 'チャッピー', fixed_rule: '固定ルール', unknown: '保存先未確定' };
-      meta.textContent = (domainNames[candidate.domain] || candidate.domain || '分類不明') + ' ／ ' +
-        (typeNames[candidate.type] || candidate.type) + ' ／ ' +
+      const typeNames = { new: '新規', add: '既存記憶へ追加', correction: '訂正候補', duplicate: '重複候補', confirm: '再確認候補' };
+      meta.textContent = (typeNames[candidate.type] || candidate.type) + ' ／ ' +
         (candidate.category || '') + ' ／ ' + (candidate.drawer_name || '');
-
-      const origin = document.createElement('p');
-      origin.className = 'candidate-origin';
-      const originLabel = candidate.origin_label === '会話から抽出'
-        ? '会話から自動抽出' : (candidate.origin_label || '出所不明');
-      origin.textContent = '出所：' + originLabel;
 
       const body = document.createElement('p');
       body.className = 'record-content';
@@ -303,44 +285,68 @@
 
       const actions = document.createElement('div');
       actions.className = 'record-actions';
-      const canRegister = ['mother', 'chappy', 'fixed_rule'].includes(candidate.domain) &&
-        ['new', 'import', 'add', 'correction'].includes(candidate.type);
       const approve = makeButton(
-        canRegister ? (candidate.type === 'add' ? '既存記録に追記' : candidate.type === 'correction' ? '既存記録を修正' : '正式な記録に登録')
-          : candidate.domain === 'unknown' ? '確認して閉じる' : '確認済みにする',
+        ['new', 'add', 'correction'].includes(candidate.type)
+          ? (candidate.type === 'new' ? '正式な記憶に追加' : candidate.type === 'add' ? '既存記憶に追記' : '既存の記憶を修正')
+          : '確認済みにする',
         '', async () => { await approveCandidate(candidate); }
       );
       const reject = makeButton('候補を閉じる', 'secondary', async () => {
         try {
-          await api('/admin/pending-memory-items', { action: 'status', id: candidate.id, status: 'ignored' });
+          await api('/admin/memory-candidates', { action: 'status', id: candidate.id, status: 'ignored' });
           await loadPendingCandidates();
-          setMessage('候補を一覧から閉じたよ。正式な記録は変更していないよ。');
+          setMessage('候補を一覧から閉じたよ。正式な記憶は変更していないよ。');
         } catch (error) { setMessage(error.message); }
       });
       actions.append(approve, reject);
-      card.append(meta, origin, body, reason, actions);
+      card.append(meta, body, reason, actions);
       pendingCandidatesEl.append(card);
     });
   }
   async function approveCandidate(candidate) {
-    try {
-      if (candidate.domain === 'unknown' || !['new', 'import', 'add', 'correction'].includes(candidate.type)) {
-        await api('/admin/pending-memory-items', { action: 'status', id: candidate.id, status: 'reviewed' });
+    if (!['new', 'add', 'correction'].includes(candidate.type)) {
+      try {
+        await api('/admin/memory-candidates', { action: 'status', id: candidate.id, status: 'reviewed' });
         await loadPendingCandidates();
-        setMessage(candidate.domain === 'unknown'
-          ? '出所不明の候補を確認済みにしたよ。正式な記録には登録していないよ。'
-          : '候補を確認済みにしたよ。正式な記録は変更していないよ。');
+        setMessage('候補を確認済みにしたよ。正式な記憶は変更していないよ。');
+      } catch (error) { setMessage(error.message); }
+      return;
+    }
+    if (activeRoom !== 'mother_memories') {
+      setMessage('正式な記憶に登録するには「M：お母さん」タブを選んでね。');
+      return;
+    }
+    try {
+      if (candidate.type === 'new') {
+        await api('/admin/records', {
+          action: 'create', room: 'mother_memories',
+          category: candidate.category, drawer_name: candidate.drawer_name, content: candidate.content
+        });
+      } else if (candidate.type === 'add' || candidate.type === 'correction') {
+        const target = currentRecords.find(record => record.id === candidate.target_id);
+        if (!target) {
+          setMessage('対象の既存記憶が見つからないよ。一覧を更新して確認してね。');
+          return;
+        }
+        if (candidate.type === 'add') {
+          await api('/admin/records', {
+            action: 'append', room: 'mother_memories', id: target.id, content: candidate.content
+          });
+        } else {
+          if (!window.confirm('既存の内容を候補の文章に置き換えるよ。元の内容は上書きされるけど、いい？')) return;
+          await api('/admin/records', {
+            action: 'update', room: 'mother_memories', id: target.id,
+            category: target.category, drawer_name: target.drawer_name, content: candidate.content
+          });
+        }
+      } else {
+        setMessage('この候補は自動保存の対象外だよ。確認してから候補を閉じてね。');
         return;
       }
-      const result = await api('/admin/pending-memory-items', { action: 'approve', id: candidate.id });
+      await api('/admin/memory-candidates', { action: 'status', id: candidate.id, status: 'registered' });
       await loadPendingCandidates();
-      const roomForDomain = {
-        mother: 'mother_memories',
-        chappy: 'chappy_profile',
-        fixed_rule: 'fixed_rules'
-      };
-      if (roomForDomain[candidate.domain] === activeRoom) await loadRecords();
-      setMessage('正式な記録に登録したよ（' + (result.recordId || '完了') + '）。');
+      await loadRecords();
+      setMessage('正式な記憶に登録したよ。');
     } catch (error) { setMessage(error.message); }
   }
 
@@ -432,10 +438,6 @@
         (activeRoom === 'fixed_rules' ? '' : ' ／ ' + (record.drawer_name || '引き出し未設定')) +
         ' ／ ' + (record.status || '');
 
-      const origin = document.createElement('div');
-      origin.className = 'record-origin';
-      origin.textContent = '出所：' + (record.origin_label || '出所不明');
-
       const editActions = document.createElement('div');
       editActions.className = 'record-edit-actions';
       editActions.append(
@@ -490,7 +492,7 @@
       bodyRow.className = 'record-body-row';
       bodyRow.append(contentWrap, statusActions);
 
-      card.append(head, origin, bodyRow);
+      card.append(head, bodyRow);
       recordsEl.append(card);
       if (body.scrollWidth > body.clientWidth + 1) {
         expandButton.hidden = false;

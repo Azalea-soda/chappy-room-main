@@ -2,11 +2,22 @@ name: Plan-B frontend syntax check
 
 on:
   push:
-    branches: [planB-consolidation-2026-12-18, main]
-    paths: ["preview/index.html", "preview/setup.html", "preview/worker-config.js", ".github/workflows/planb-frontend-check.yml"]
+    branches:
+      - planB-consolidation-2026-12-18
+      - main
+    paths:
+      - preview/index.html
+      - preview/setup.html
+      - preview/worker-config.js
+      - .github/workflows/planb-frontend-check.yml
   pull_request:
-    branches: [main]
-    paths: ["preview/index.html", "preview/setup.html", "preview/worker-config.js", ".github/workflows/planb-frontend-check.yml"]
+    branches:
+      - main
+    paths:
+      - preview/index.html
+      - preview/setup.html
+      - preview/worker-config.js
+      - .github/workflows/planb-frontend-check.yml
 
 permissions:
   contents: read
@@ -19,17 +30,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: |
+      - name: Extract inline JavaScript and check frontend scripts
+        shell: bash
+        run: |
           python3 - <<'PY'
           import re
           from pathlib import Path
           for source in ("preview/index.html", "preview/setup.html"):
               html = Path(source).read_text(encoding="utf-8")
-              scripts = re.findall(r"<script\\b[^>]*>(.*?)</script\\s*>", html, flags=re.I | re.S)
+              scripts = re.findall(r"<script[^>]*>(.*?)</script[ 	]*>", html, flags=re.I | re.S)
               if not scripts:
                   raise SystemExit(f"No inline JavaScript found in {source}")
               target = Path("/tmp") / (Path(source).stem + "-inline.js")
-              target.write_text("\\n;\\n".join(scripts), encoding="utf-8")
+              target.write_text((chr(10) + ";" + chr(10)).join(scripts), encoding="utf-8")
+              print(f"{source}: {len(scripts)} inline script block(s)")
           PY
           node --check /tmp/index-inline.js
           node --check /tmp/setup-inline.js

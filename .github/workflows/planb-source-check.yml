@@ -2,9 +2,12 @@ name: Plan-B source check
 
 on:
   push:
-    branches: [planB-consolidation-2026-12-18, main]
+    branches:
+      - planB-consolidation-2026-12-18
+      - main
   pull_request:
-    branches: [main]
+    branches:
+      - main
 
 permissions:
   contents: read
@@ -17,18 +20,27 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: |
+      - name: Check Worker and integration source syntax
+        run: |
           node --check workers/planB/worker.js
           node --check workers/planB/verification/integration-worker.js
           node --check workers/planB/verification/integration-flow-check.mjs
-      - run: node workers/planB/verification/drawer-name-normalization-check.mjs
-      - run: sqlite3 :memory: < workers/planB/schema.sql
-      - run: python workers/planB/verification/schema-approval-check.py
-      - run: python workers/planB/verification/provenance-migration-check.py
-      - run: python workers/planB/verification/admin-prototype-check.py
-      - run: node workers/planB/verification/worker-auth-runtime-check.mjs
-      - run: node workers/planB/verification/voice-browser-contract-check.mjs
-      - run: node workers/planB/verification/wrangler-local-start-check.mjs
+      - name: Check drawer-name normalization
+        run: node workers/planB/verification/drawer-name-normalization-check.mjs
+      - name: Validate isolated D1 schema
+        run: sqlite3 :memory: < workers/planB/schema.sql
+      - name: Check approval transactions
+        run: python workers/planB/verification/schema-approval-check.py
+      - name: Check provenance migration
+        run: python workers/planB/verification/provenance-migration-check.py
+      - name: Check disconnected review prototype
+        run: python workers/planB/verification/admin-prototype-check.py
+      - name: Check authenticated Worker routes and extraction normalization
+        run: node workers/planB/verification/worker-auth-runtime-check.mjs
+      - name: Check browser voice contract
+        run: node workers/planB/verification/voice-browser-contract-check.mjs
+      - name: Start isolated local Worker
+        run: node workers/planB/verification/wrangler-local-start-check.mjs
       - name: Initialize and verify isolated local D1
         timeout-minutes: 5
         run: timeout 240s node workers/planB/verification/local-d1-init-check.mjs

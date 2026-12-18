@@ -1,0 +1,32 @@
+// Production deployment template for Chappy Plan-B.
+// NOT DEPLOYABLE YET: replace database_id only after creating the approved
+// chappy-main-memory D1 database. Apply schema.sql only after explicit approval.
+// Keep wrangler.jsonc local-only; do not point it at a remote database.
+//
+// Before deployment, set these encrypted secrets with Wrangler:
+//   CHAPPY_ADMIN_PASSWORD
+//   GROQ_API_KEY
+//
+// Do not add CHAPPY_LOCAL_ONLY here. Its absence enables the production routes.
+// The workers.dev endpoint is public; device/admin routes still require tokens.
+// CORS is an origin boundary, not authentication.
+{
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "super-violet-planB",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-08",
+  "workers_dev": true,
+  "vars": {
+    "ALLOWED_ORIGINS": "https://azalea-soda.github.io"
+  },
+  "ai": {
+    "binding": "AI"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "chappy-main-memory",
+      "database_id": "REPLACE_AFTER_D1_CREATION"
+    }
+  ]
+}
