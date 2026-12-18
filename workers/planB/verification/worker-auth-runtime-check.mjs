@@ -170,7 +170,7 @@ assert.equal((await call("/admin/records", {
         async all() {
           assert.match(sql, /FROM pending_memory_items/);
           assert.match(sql, /status = 'new'/);
-          assert.match(sql, /domain IN \\(\s*'mother',\s*'chappy'\\s*\\)/);
+          assert.match(sql, /domain IN \('mother', 'chappy'\)/);
           assert.match(sql, /source_kind/);
           assert.match(sql, /origin_label/);
           return { results: visibleCandidates };
