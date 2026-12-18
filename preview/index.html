@@ -523,8 +523,30 @@
       }
     }
 
-    // D1の3つのテーブルからチャッピーの会話プロンプトを組み立てる
-    function buildChappySystemPrompt() {
+    // 未承認のM/C候補は会話の参考情報として取得する。失敗しても通常会話は止めない。
+    async function loadPendingConversationCandidates() {
+      try {
+        const data = await requestWorkerList('/memory-candidates');
+        if (!Array.isArray(data && data.candidates)) throw new Error('候補一覧の形式が正しくありません');
+        return data.candidates.filter(item =>
+          (item.domain === 'mother' || item.domain === 'chappy') && typeof item.content === 'string'
+        ).slice(0, 30).map(item => ({
+          domain: item.domain,
+          type: String(item.type || '候補'),
+          category: String(item.category || ''),
+          drawerName: String(item.drawer_name || ''),
+          content: String(item.content || '').slice(0, 400),
+          origin: String(item.origin_label || '出所不明'),
+          sourceKind: String(item.source_kind || 'unknown')
+        }));
+      } catch (error) {
+        console.warn('[会話候補] 未承認M/C候補を取得できませんでした。通常会話を続行します。', error);
+        return [];
+      }
+    }
+
+    // D1の3つのテーブルと未承認候補からチャッピーの会話プロンプトを組み立てる
+    function buildChappySystemPrompt(pendingCandidates = []) {
       const fixedRules = cachedD1FixedRules
         .filter(rule => rule.status === '継続中')
         .map(rule => '[' + (rule.category || '固定ルール') + '] ' + (rule.content || ''))
@@ -545,7 +567,16 @@
         motherMemories.join('\n') || 'まだ記録はありません',
         '',
         '【チャッピー自身の成長プロフィール】',
-        chappyProfile.join('\n') || 'まだ記録はありません',
+        chappyProfile.join('\\n') || 'まだ記録はありません',
+        '',
+        '【未承認の参考候補（正式な記憶ではありません）】',
+        pendingCandidates.length
+          ? pendingCandidates.map(item => '- [' + (item.domain === 'mother' ? 'お母さんについて' : 'チャッピーについて') + '／未承認／' + item.type + '／' + (item.category || '分類なし') + (item.drawerName ? '／' + item.drawerName : '') + '／出所:' + item.origin + '／' + item.sourceKind + '] ' + item.content).join('\\n')
+          : '現在、会話に使える未承認候補はありません',
+        '・この欄は未承認の参考情報です。誤り・古さ・誤分類の可能性があります。確定した事実として断言してはいけません。',
+        '・正式に承認された記憶と食い違う場合は、正式に承認された記憶を優先してください。',
+        '・候補だけに書かれた内容を使う必要がある場合は、決めつけず「そういう話も候補に残っているけど、合っているかな？」など自然に確認してください。',
+        '・候補を正式な記憶として登録・承認・削除したと扱ってはいけません。',
         '',
         '【記憶の確かさ】',
         '・お母さんの具体的な好みや事実は、読み込んだ記憶に明記されている場合だけ、知っていることとして答えてください。',
@@ -1193,7 +1224,9 @@
         console.info('[4秒計測] ②D1知識の準備完了: ' +
           Math.round(performance.now() - recognitionEndedAt) + 'ms');
 
-        const systemPrompt = buildChappySystemPrompt();
+        const pendingCandidates = await loadPendingConversationCandidates();
+        if (requestGeneration !== responseGeneration) return;
+        const systemPrompt = buildChappySystemPrompt(pendingCandidates);
         const promptText = systemPrompt + '\n\nお母さんの言葉：「' + userText + '」\n\nチャッピーとしての返事：';
 
         currentAIAbortController = new AbortController();
