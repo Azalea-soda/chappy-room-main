@@ -571,9 +571,10 @@
         '',
         '【未承認の参考候補（正式な記憶ではありません）】',
         pendingCandidates.length
-          ? pendingCandidates.map(item => '- [' + (item.domain === 'mother' ? 'お母さんについて' : 'チャッピーについて') + '／未承認／' + item.type + '／' + (item.category || '分類なし') + (item.drawerName ? '／' + item.drawerName : '') + '／出所:' + item.origin + '／' + item.sourceKind + '] ' + item.content).join('\\n')
+          ? pendingCandidates.map(item => '- [' + (item.domain === 'mother' ? 'お母さんについて' : 'チャッピーについて') + '／未承認／' + item.type + '／' + (item.category || '分類なし') + (item.drawerName ? '／' + item.drawerName : '') + '／出所:' + item.origin + '／' + item.sourceKind + '] ' + item.content).join('\n')
           : '現在、会話に使える未承認候補はありません',
         '・この欄は未承認の参考情報です。誤り・古さ・誤分類の可能性があります。確定した事実として断言してはいけません。',
+        '・未承認候補は正式に読み込んだ記憶ではありません。候補だけにある情報を、知っている事実として答えてはいけません。',
         '・正式に承認された記憶と食い違う場合は、正式に承認された記憶を優先してください。',
         '・候補だけに書かれた内容を使う必要がある場合は、決めつけず「そういう話も候補に残っているけど、合っているかな？」など自然に確認してください。',
         '・候補を正式な記憶として登録・承認・削除したと扱ってはいけません。',
