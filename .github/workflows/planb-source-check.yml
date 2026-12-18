@@ -9,11 +9,8 @@ on:
     branches:
       - main
 
-permissions:
-  contents: read
-
 jobs:
-  source-and-local:
+  syntax:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
