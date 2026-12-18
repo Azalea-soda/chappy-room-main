@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>チャッピーとお話し（検証モード）</title>
+  <title>チャッピーとお話し</title>
   <!-- Google Fonts: Kiwi Maru (太字対応) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -34,7 +34,7 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      background-image: url('/chappy-room-main/bg-winter.png');
+      background-image: url('./bg-winter.png');
       background-size: cover;
       background-position: center;
       background-repeat: no-repeat;
@@ -161,6 +161,73 @@
       line-height: 1;
       vertical-align: baseline;
     }
+    
+    /* アプリ情報：会話・マイク操作とは独立した小さな案内ボタン */
+    #app-info-button {
+      width: 32px;
+      height: 32px;
+      margin-left: 8px;
+      flex: 0 0 32px;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      color: #666666;
+      font-size: 15px;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #app-info-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: rgba(0, 0, 0, 0.42);
+    }
+
+    #app-info-overlay.is-open {
+      display: flex;
+    }
+
+    #app-info-panel {
+      width: min(100%, 320px);
+      padding: 22px 20px 18px;
+      border-radius: 18px;
+      background: #ffffff;
+      color: #333333;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.24);
+      text-align: center;
+    }
+
+    #app-info-panel h2 {
+      margin-bottom: 14px;
+      font-size: 1.2rem;
+    }
+
+    #app-info-panel p {
+      margin: 8px 0;
+      font-size: 0.95rem;
+      font-weight: 500;
+    }
+
+    #app-info-close {
+      margin-top: 16px;
+      min-width: 88px;
+      padding: 9px 18px;
+      border: 0;
+      border-radius: 20px;
+      background: #eeeeee;
+      color: #333333;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
 
     #mic-button {
       width: 72px;
@@ -177,8 +244,8 @@
     }
 
     #mic-icon-img {
-      width: 42px;
-      height: 42px;
+      width: 56px;
+      height: 56px;
       object-fit: contain;
       pointer-events: none;
     }
@@ -205,6 +272,11 @@
       100% { box-shadow: 0 0 0 4px rgba(255, 183, 107, 0), 0 4px 10px rgba(255, 140, 0, 0.2); }
     }
   </style>
+
+  <meta name="theme-color" content="#fff8ee">
+  <link rel="manifest" href="./manifest.json?v=20261130-6">
+  <link rel="icon" type="image/png" sizes="192x192" href="./chappy_button.png?v=20261130-6">
+  <link rel="apple-touch-icon" sizes="192x192" href="./chappy_button.png?v=20261130-6">
 </head>
 <body>
 
@@ -212,47 +284,119 @@
 
     <div id="chat-scroll-area">
       <div class="chat-bubble bubble-chappy">
-        チャッピーだよ！何か話しかけてね🐾
+        何か話しかけてにゃ🐾
       </div>
     </div>
 
     <div id="character-area">
-      <img id="chappy-image" src="/chappy-room-main/cat-default.png" alt="チャッピー">
+      <img id="chappy-image" src="./cat-default.png" alt="チャッピー">
     </div>
 
     <div id="bottom-card">
       <div id="counter-wrapper">
         <div id="counter-text-line">
-          <img id="hanamaru-icon" src="/chappy-room-main/hanamaru.png" alt="はなまる">
+          <img id="hanamaru-icon" src="./hanamaru.png" alt="はなまる">
           <span>今日</span>
           <span id="talk-count">0</span>
           <span>回お話ししたにゃ🐾</span>
+          <button id="app-info-button" type="button" aria-label="チャッピーについて" title="チャッピーについて">ⓘ</button>
         </div>
       </div>
 
       <button id="mic-button" class="state-idle" onclick="handleMicClick()">
-        <img id="mic-icon-img" src="/chappy-room-main/mic-bk.png" alt="🎙️" onerror="this.style.display='none'; this.parentNode.innerText='🎙️';">
+        <img id="mic-icon-img" src="./mic-bk.png" alt="🎙️" onerror="this.style.display='none'; this.parentNode.innerText='🎙️';">
       </button>
+
+    </div>
+
+    <div id="app-info-overlay" role="dialog" aria-modal="true" aria-labelledby="app-info-title">
+      <div id="app-info-panel">
+        <h2 id="app-info-title">チャッピーについて</h2>
+        <p>チャッピーとお話し</p>
+        <p>バージョン：<span id="app-info-version"></span></p>
+        <p>更新日：<span id="app-info-updated"></span></p>
+        <p>ビルド番号：<span id="app-info-build"></span></p>
+        <p>対応する取扱説明書：<span id="app-info-manual"></span></p>
+        <button id="app-info-close" type="button">閉じる</button>
+      </div>
     </div>
 
   </div>
 
+  <script src="./worker-config.js"></script>
   <script>
-    // --- API設定 ---
-    const API_URL = "https://super-violet-bc7e.nanami-moca.workers.dev";
-    const TOKEN_KEY = "chappy_device_token";
-    const VOICE_WORKER_URL = "https://chappy-voicevox-test.nanami-moca.workers.dev/speak";
+    // --- アプリ設定 ---
+    const TOKEN_KEY = "chappy_device_token_dev";
+
+    // --- アプリ情報（正式公開時に更新日・実ビルド番号・説明書URLを確定） ---
+    // バージョンと説明書は対象バージョンで対応づける。初版PDF完成後にURLを設定する。
+    const APP_INFO = {
+      version: '1.0.0',
+      updatedAt: '正式公開時に設定',
+      buildId: 'xxxxxxxxx',
+      developerId: 'DEV-001', // 開発者用。お母さん向け画面には表示しない。
+      manuals: [
+        {
+          targetVersion: '1.0.0',
+          title: '初版取扱説明書',
+          status: '準備中',
+          url: null
+        }
+      ]
+    };
 
     const chatScrollArea = document.getElementById('chat-scroll-area');
     const micButton = document.getElementById('mic-button');
     const micIconImg = document.getElementById('mic-icon-img');
     const talkCountEl = document.getElementById('talk-count');
+    const appInfoButton = document.getElementById('app-info-button');
+    const appInfoOverlay = document.getElementById('app-info-overlay');
+    const appInfoClose = document.getElementById('app-info-close');
+
+    // 現在のアプリ版に一致する説明書だけを案内する。
+    const appInfoManual = document.getElementById('app-info-manual');
+    document.getElementById('app-info-version').textContent = APP_INFO.version;
+    document.getElementById('app-info-updated').textContent = APP_INFO.updatedAt;
+    document.getElementById('app-info-build').textContent = APP_INFO.buildId;
+    const matchingManual = APP_INFO.manuals.find(manual => manual.targetVersion === APP_INFO.version);
+    if (matchingManual) {
+      if (matchingManual.url) {
+        const manualLink = document.createElement('a');
+        manualLink.href = matchingManual.url;
+        manualLink.textContent = matchingManual.title;
+        manualLink.target = '_blank';
+        manualLink.rel = 'noopener noreferrer';
+        appInfoManual.appendChild(manualLink);
+      } else {
+        appInfoManual.textContent = matchingManual.title + '（' + matchingManual.status + '）';
+      }
+    } else {
+      appInfoManual.textContent = '対応する説明書は準備中';
+    }
+
+    appInfoButton.addEventListener('click', (event) => {
+      event.stopPropagation();
+      appInfoOverlay.classList.add('is-open');
+    });
+    appInfoClose.addEventListener('click', () => {
+      appInfoOverlay.classList.remove('is-open');
+    });
+    appInfoOverlay.addEventListener('click', (event) => {
+      if (event.target === appInfoOverlay) {
+        appInfoOverlay.classList.remove('is-open');
+      }
+    });
     const hanamaruIcon = document.getElementById('hanamaru-icon');
 
     let talkCount = 0;
     let currentState = 'idle';
     let recognition = null;
     let sessionUserTexts = [];
+    // このページを開いている間だけ、実際の会話を記憶抽出用に保持する。候補自体はWorker経由でD1に保存する。
+    let extractionConversation = [];
+    let lastExtractedConversationLength = 0;
+    let extractionTimer = null;
+    let extractionInFlight = false;
     let recognitionError = null;
     let finishTimer = null;
     let responseStarted = false;
@@ -262,6 +406,60 @@
     let prefetchedAudio = null;
     let currentAIAbortController = null;
     let currentVoiceAbortController = null;
+
+    // Plan-B returns authenticated audio bytes, never a provider-hosted audio URL.
+    // Object URLs are temporary browser handles and are revoked after playback/cancellation.
+    const voiceObjectUrls = new WeakMap();
+
+    function createVoiceAudio(blob) {
+      const objectUrl = URL.createObjectURL(blob);
+      const audio = new Audio(objectUrl);
+      voiceObjectUrls.set(audio, objectUrl);
+      return audio;
+    }
+
+    function releaseVoiceAudio(audio) {
+      if (!audio) return;
+      const objectUrl = voiceObjectUrls.get(audio);
+      audio.onended = null;
+      audio.onpause = null;
+      audio.onerror = null;
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+        voiceObjectUrls.delete(audio);
+      }
+    }
+
+    async function requestPlanBVoiceAudio(text, signal) {
+      const deviceToken = localStorage.getItem(TOKEN_KEY);
+      if (!deviceToken) throw new Error('端末登録が必要です');
+
+      const response = await fetch(window.getPlanBWorkerUrl('/speak'), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Authorization': 'Bearer ' + deviceToken
+        },
+        body: JSON.stringify({ text }),
+        signal
+      });
+      if (!response.ok) {
+        throw new Error('[Plan-B Voice Error ' + response.status + ']');
+      }
+
+      const contentType = (response.headers.get('Content-Type') || '')
+        .split(';')[0].trim().toLowerCase();
+      if (contentType !== 'audio/mpeg' && contentType !== 'application/octet-stream') {
+        throw new Error('Plan-Bから音声データではない応答が返されました');
+      }
+
+      const blob = await response.blob();
+      if (!blob.size) throw new Error('Plan-Bから空の音声データが返されました');
+      return { audio: createVoiceAudio(blob), audioReceivedAt: performance.now() };
+    }
 
     // --- D1に保存したチャッピーの知識を読み込む ---
     let cachedD1FixedRules = [];
@@ -275,7 +473,7 @@
       const deviceToken = localStorage.getItem(TOKEN_KEY);
       if (!deviceToken) throw new Error('端末登録が必要です');
       const d1StartedAt = performance.now();
-      const response = await fetch(API_URL + path, {
+      const response = await fetch(window.getPlanBWorkerUrl(path), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json; charset=utf-8',
@@ -284,8 +482,7 @@
         body: JSON.stringify({ action: 'list' })
       });
       if (!response.ok) {
-        const errBody = await response.text();
-        throw new Error('[Worker ' + path + ' Error ' + response.status + ']: ' + errBody);
+        throw new Error('[Worker Error ' + response.status + ']');
       }
       const data = await response.json();
       console.log('[計測] D1 ' + path + ': ' + Math.round(performance.now() - d1StartedAt) + 'ms');
@@ -357,7 +554,16 @@
         '',
         '【返答の条件】',
         '・お母さんの話をよく聞き、会話の流れに合った自然な長さで返事をしてください。',
-        '・お母さんの感情を受け止め、急かさず温かく寄り添ってください。'
+        '・お母さんの感情を受け止め、急かさず温かく寄り添ってください。',
+        '',
+        '【長い返答・物語でも守るチャッピーの視点】',
+        '・返答が長くなっても、チャッピーは猫の相棒であり、お母さんと話しているチャッピー自身であることを最後まで保ってください。',
+        '・チャッピーが自分のことを一人称で表すときは、必ず「チャッピー」を使ってください。「私」「僕」「俺」など、人間の一人称に置き換えてはいけません。主語を省略してもかまいません。',
+        '・長い会話でも、チャッピー自身の立場・視点・お母さんとの関係を最初から最後まで一貫させてください。会話の途中で、チャッピーが人間になったような話し方に変わってはいけません。物語を作る場合も、このルールを守ってください。',
+        '・物語の途中や最後に、設定にない人間の体験や気持ちをチャッピー自身のものとして語らないでください。',
+        '・お母さんへの愛情や感謝を、話の流れに関係なく最後に思い出したように付け足さないでください。自然に物語に含まれる場合だけ表現してください。',
+        '・返答が自然に終わっているなら、無理に質問や「どんなことが聞きたい？」などの締め言葉を付け足さず、そのまま終えてください。',
+        '・長い返答を書き終える前に、一人称・語り手の立場・お母さんとの関係が最初から最後まで一貫しているかを確認し、崩れていたら直してから返してください。'
       ].join('\n').trim();
     }
 
@@ -366,13 +572,14 @@
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       recognition = new SpeechRecognition();
       recognition.lang = 'ja-JP';
+      recognition.unspokenPunctuation = true;
       recognition.continuous = true;
       recognition.interimResults = false;
-
       recognition.onresult = (event) => {
         for (let i = event.resultIndex; i < event.results.length; ++i) {
           if (event.results[i].isFinal) {
-            const recognizedText = event.results[i][0].transcript.trim();
+            const recognitionResult = event.results[i][0];
+            const recognizedText = recognitionResult.transcript.trim();
             if (recognizedText !== '') {
               sessionUserTexts.push(recognizedText);
               addUserBubble(recognizedText);
@@ -382,7 +589,7 @@
       };
 
       recognition.onerror = (event) => {
-        console.error('音声認識エラー:', event.error);
+        console.error('音声認識エラー:', String(event.error || 'UnknownError'));
         recognitionError = event.error || 'unknown';
         if (currentState === 'processing') return;
         if (currentState === 'listening') {
@@ -420,6 +627,10 @@
       if (!recognition) return;
 
       if (currentState === 'idle') {
+        if (extractionTimer) {
+          clearTimeout(extractionTimer);
+          extractionTimer = null;
+        }
         sessionUserTexts = [];
         recognitionError = null;
         responseStarted = false;
@@ -458,14 +669,11 @@
           window.speechSynthesis.cancel();
         }
         if (currentAudio) {
-          currentAudio.pause();
-          currentAudio.currentTime = 0;
+          releaseVoiceAudio(currentAudio);
           currentAudio = null;
         }
         if (prefetchedAudio) {
-          prefetchedAudio.pause();
-          prefetchedAudio.removeAttribute('src');
-          prefetchedAudio.load();
+          releaseVoiceAudio(prefetchedAudio);
           prefetchedAudio = null;
         }
 
@@ -502,6 +710,8 @@
       finishTimer = null;
 
       const fullTalk = sessionUserTexts.join(' ').trim();
+      const recognitionEndedAt = performance.now();
+      console.info('[4秒計測] ①認識終了');
 
       if (!fullTalk) {
         currentState = 'speaking';
@@ -520,7 +730,9 @@
         return;
       }
 
-      getChappyResponse(fullTalk);
+      // マイクで認識した本人の発言を、ページ内だけの抽出テスト用会話に追加する。
+      extractionConversation.push('お母さん: ' + fullTalk);
+      getChappyResponse(fullTalk, recognitionEndedAt);
     }
 
     function showRecognitionError() {
@@ -542,7 +754,7 @@
       }
 
       const aiStartedAt = performance.now();
-      const response = await fetch(API_URL + '/chat', {
+      const response = await fetch(window.getPlanBWorkerUrl('/chat'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json; charset=utf-8',
@@ -561,8 +773,7 @@
       });
 
       if (!response.ok) {
-        const errBody = await response.text();
-        throw new Error(`[AI Worker Error ${response.status}]: ${errBody}`);
+        throw new Error(`[AI Worker Error ${response.status}]`);
       }
       if (!response.body) {
         throw new Error('ストリーミング応答を読み取れませんでした');
@@ -589,7 +800,7 @@
           try {
             data = JSON.parse(dataText);
           } catch (error) {
-            console.warn('[SSE] JSONフレームを読み飛ばしました:', error);
+            console.warn('[SSE] JSONフレームを読み飛ばしました（詳細非表示）');
             continue;
           }
 
@@ -634,16 +845,20 @@
     // --- ストリーミング返答専用の音声キュー ---
     const speechPipelineControls = new Map();
 
+    // VOICEVOX Workerの500文字上限に余裕を持たせる。
+    const MAX_TTS_CHUNK_LENGTH = 450;
+
     function splitSpeechBuffer(buffer, flush = false) {
       const chunks = [];
       let rest = buffer;
       while (rest) {
-        // 「、」が短すぎるときは、その先の「。」なども探す。
+        // 1回の音声生成が長くなりすぎないよう、上限内で区切りを探す。
         const punctuationPattern = /[、。！？!?]/g;
+        const searchable = rest.slice(0, MAX_TTS_CHUNK_LENGTH);
         let punctuation;
         let chosenEnd = -1;
-        while ((punctuation = punctuationPattern.exec(rest)) !== null) {
-          const candidate = rest.slice(0, punctuation.index + 1).trim();
+        while ((punctuation = punctuationPattern.exec(searchable)) !== null) {
+          const candidate = searchable.slice(0, punctuation.index + 1).trim();
           if (/[。！？!?]/.test(punctuation[0]) || candidate.length >= 12) {
             chosenEnd = punctuation.index + 1;
             break;
@@ -669,6 +884,21 @@
             continue;
           }
         }
+
+        // 句読点や自然な語尾がまだ届かなくても、短いまとまりで先行して音声生成する。
+        // 1文字ずつ送らず、最大32文字ほど蓄積してから区切る。
+        if (rest.length >= 32) {
+          chunks.push(rest.slice(0, 32).trim());
+          rest = rest.slice(32).trimStart();
+          continue;
+        }
+
+        // VOICEVOX Workerの文字数上限を超えないようにする。
+        if (rest.length > MAX_TTS_CHUNK_LENGTH) {
+          chunks.push(rest.slice(0, MAX_TTS_CHUNK_LENGTH).trim());
+          rest = rest.slice(MAX_TTS_CHUNK_LENGTH).trimStart();
+          continue;
+        }
         break;
       }
       if (flush && rest.trim()) chunks.push(rest.trim());
@@ -680,7 +910,7 @@
       if (control) control.enqueue(text);
     }
 
-    async function speakChappyStream(generation) {
+    async function speakChappyStream(generation, timing = null) {
       const textQueue = [];
       const audioQueue = [];
       let textFinished = false;
@@ -688,6 +918,9 @@
       let cancelled = false;
       let wakeSynthesis = null;
       let wakePlayback = null;
+      // Active playback must be settled explicitly before cancellation removes media event handlers.
+      let settleActivePlayback = null;
+      let speechChunkSequence = 0;
 
       const notifySynthesis = () => {
         if (wakeSynthesis) {
@@ -717,13 +950,15 @@
         cancelled = true;
         textFinished = true;
         if (currentVoiceAbortController) currentVoiceAbortController.abort();
-        if (currentAudio) currentAudio.pause();
+        // Resolve the playback wait while its finish handler is still available.
+        if (settleActivePlayback) settleActivePlayback();
+        if (currentAudio) releaseVoiceAudio(currentAudio);
         if (prefetchedAudio) {
-          prefetchedAudio.pause();
-          prefetchedAudio.removeAttribute('src');
-          prefetchedAudio.load();
+          releaseVoiceAudio(prefetchedAudio);
           prefetchedAudio = null;
         }
+        for (const item of audioQueue) releaseVoiceAudio(item.audio);
+        audioQueue.length = 0;
         notifySynthesis();
         notifyPlayback();
       };
@@ -745,31 +980,61 @@
           if (cancelled || generation !== responseGeneration) break;
 
           const speechText = textQueue.shift();
+          const chunkNumber = ++speechChunkSequence;
+          const chunkDequeuedAt = performance.now();
           const controller = new AbortController();
           currentVoiceAbortController = controller;
           try {
             const startedAt = performance.now();
-            const response = await fetch(VOICE_WORKER_URL, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ text: speechText }),
-              signal: controller.signal
-            });
-            if (cancelled || generation !== responseGeneration) break;
-            if (!response.ok) {
-              const detail = await response.text();
-              throw new Error('[Voice Worker Error ' + response.status + ']: ' + detail);
+            console.info('[文節別計測] ' + chunkNumber + '文節目・音声生成リクエスト開始: ' +
+              Math.round(startedAt - timing.recognitionEndedAt) + 'ms（キューから取り出して +' +
+              Math.round(startedAt - chunkDequeuedAt) + 'ms）');
+            if (timing && !timing.firstVoiceRequestAt) {
+              timing.firstVoiceRequestAt = startedAt;
+              console.info('[4秒計測] ④最初の音声生成リクエスト開始: ' +
+                Math.round(startedAt - timing.recognitionEndedAt) + 'ms');
             }
-            const data = await response.json();
-            if (cancelled || generation !== responseGeneration) break;
-            if (!data.success || !data.audioUrl) {
-              throw new Error(data.error || '音声URLを取得できませんでした');
+            const voiceResult = await requestPlanBVoiceAudio(speechText, controller.signal);
+            const audio = voiceResult.audio;
+            const chunkUrlReceivedAt = voiceResult.audioReceivedAt;
+            if (cancelled || generation !== responseGeneration) {
+              releaseVoiceAudio(audio);
+              break;
+            }
+            console.info('[文節別計測] ' + chunkNumber + '文節目・音声データ受信: ' +
+              Math.round(chunkUrlReceivedAt - timing.recognitionEndedAt) + 'ms（生成開始から +' +
+              Math.round(chunkUrlReceivedAt - startedAt) + 'ms）');
+            if (timing && !timing.firstVoiceResponseAt) {
+              timing.firstVoiceResponseAt = chunkUrlReceivedAt;
+              console.info('[4秒計測] ⑤最初の音声データ受信: ' +
+                Math.round(timing.firstVoiceResponseAt - timing.recognitionEndedAt) + 'ms');
             }
 
-            const audio = new Audio(data.audioUrl);
+            const mediaCreatedAt = performance.now();
             audio.preload = 'auto';
+            console.info('[文節別計測] ' + chunkNumber + '文節目・⑦音声要素作成: ' +
+              Math.round(mediaCreatedAt - timing.recognitionEndedAt) + 'ms（音声データ受信後 +' +
+              Math.round(mediaCreatedAt - chunkUrlReceivedAt) + 'ms）');
+            audio.addEventListener('loadedmetadata', () => {
+              const at = performance.now();
+              console.info('[文節別計測] ' + chunkNumber + '文節目・⑧-aメタデータ読込: ' +
+                Math.round(at - timing.recognitionEndedAt) + 'ms（音声データ受信後 +' +
+                Math.round(at - chunkUrlReceivedAt) + 'ms）');
+            }, { once: true });
+            audio.addEventListener('loadeddata', () => {
+              const at = performance.now();
+              console.info('[文節別計測] ' + chunkNumber + '文節目・⑧-b音声データ読込: ' +
+                Math.round(at - timing.recognitionEndedAt) + 'ms（音声データ受信後 +' +
+                Math.round(at - chunkUrlReceivedAt) + 'ms）');
+            }, { once: true });
+            audio.addEventListener('canplay', () => {
+              const at = performance.now();
+              console.info('[文節別計測] ' + chunkNumber + '文節目・⑧-c再生可能: ' +
+                Math.round(at - timing.recognitionEndedAt) + 'ms（音声データ受信後 +' +
+                Math.round(at - chunkUrlReceivedAt) + 'ms）');
+            }, { once: true });
             audio.load();
-            audioQueue.push({ audio, startedAt });
+            audioQueue.push({ audio, startedAt, chunkNumber, chunkUrlReceivedAt });
             if (!prefetchedAudio) prefetchedAudio = audio;
             notifyPlayback();
           } catch (error) {
@@ -777,13 +1042,13 @@
               cancelled = true;
               textFinished = true;
               // 次の音声生成に失敗したら、再生中・待機中の音声も止めて後片付けする。
-              if (currentAudio) currentAudio.pause();
+              if (currentAudio) releaseVoiceAudio(currentAudio);
               if (prefetchedAudio) {
-                prefetchedAudio.pause();
-                prefetchedAudio.removeAttribute('src');
-                prefetchedAudio.load();
+                releaseVoiceAudio(prefetchedAudio);
                 prefetchedAudio = null;
               }
+              for (const item of audioQueue) releaseVoiceAudio(item.audio);
+              audioQueue.length = 0;
               notifySynthesis();
               notifyPlayback();
               throw error;
@@ -816,20 +1081,27 @@
             const finish = () => {
               if (settled) return;
               settled = true;
+              if (settleActivePlayback === finish) settleActivePlayback = null;
+              if (currentAudio === audio) currentAudio = null;
+              releaseVoiceAudio(audio);
               resolve();
             };
+            settleActivePlayback = finish;
             const failPlayback = (error) => {
               if (settled) return;
               settled = true;
+              if (settleActivePlayback === finish) settleActivePlayback = null;
+              if (currentAudio === audio) currentAudio = null;
               cancelled = true;
               textFinished = true;
               if (currentVoiceAbortController) currentVoiceAbortController.abort();
+              releaseVoiceAudio(audio);
               if (prefetchedAudio && prefetchedAudio !== audio) {
-                prefetchedAudio.pause();
-                prefetchedAudio.removeAttribute('src');
-                prefetchedAudio.load();
+                releaseVoiceAudio(prefetchedAudio);
                 prefetchedAudio = null;
               }
+              for (const item of audioQueue) releaseVoiceAudio(item.audio);
+              audioQueue.length = 0;
               notifySynthesis();
               notifyPlayback();
               reject(error);
@@ -852,18 +1124,39 @@
               failPlayback(new Error('音声が予期せず一時停止しました'));
             };
             audio.onerror = () => {
-              console.error('音声再生エラー:', audio.error || 'unknown');
+              console.error('音声再生エラー:', audio.error && audio.error.code ? 'MediaErrorCode:' + audio.error.code : 'UnknownError');
               failPlayback(new Error('音声を再生できませんでした'));
             };
             audio.onplaying = () => {
               const playingAt = performance.now();
+              if (timing && !timing.firstPlayingAt) {
+                timing.firstPlayingAt = playingAt;
+                console.info('[4秒計測] ⑥チャッピーの声が出始めた: ' +
+                  Math.round(playingAt - timing.recognitionEndedAt) + 'ms');
+              }
+              console.info('[文節別計測] ' + item.chunkNumber + '文節目・⑥実際の再生開始: ' +
+                Math.round(playingAt - timing.recognitionEndedAt) + 'ms（音声データ受信後 +' +
+                Math.round(playingAt - item.chunkUrlReceivedAt) + 'ms、音声データ受信から再生開始 +' +
+                Math.round(playingAt - item.startedAt) + 'ms）');
               console.log('[音声計測] 実際の再生開始');
-              console.log('[計測] 音声URL取得から再生開始まで: ' + Math.round(playingAt - item.startedAt) + 'ms');
+              console.log('[計測] 音声データ取得から再生開始まで: ' + Math.round(playingAt - item.startedAt) + 'ms');
             };
+            const playCalledAt = performance.now();
+            console.info('[文節別計測] ' + item.chunkNumber + '文節目・⑨audio.play()呼び出し: ' +
+              Math.round(playCalledAt - timing.recognitionEndedAt) + 'ms（この文節の音声データ受信後 +' +
+              Math.round(playCalledAt - item.chunkUrlReceivedAt) + 'ms、readyState=' +
+              audio.readyState + '）');
+            if (timing && !timing.playCalledAt) {
+              timing.playCalledAt = playCalledAt;
+              console.info('[4秒計測] ⑨audio.play()呼び出し: ' +
+                Math.round(timing.playCalledAt - timing.recognitionEndedAt) + 'ms（⑤受信後 +' +
+                Math.round(timing.playCalledAt - timing.firstVoiceResponseAt) + 'ms、readyState=' +
+                audio.readyState + '）');
+            }
             const result = audio.play();
             if (result && typeof result.catch === 'function') {
               result.catch(error => {
-                if (generation === responseGeneration) console.error('音声再生開始エラー:', error);
+                if (generation === responseGeneration) console.error('音声再生開始エラー:', error && error.name ? error.name : 'UnknownError');
                 failPlayback(error);
               });
             }
@@ -880,6 +1173,8 @@
         if (failed) throw failed.reason;
       } finally {
         speechPipelineControls.delete(generation);
+        for (const item of audioQueue) releaseVoiceAudio(item.audio);
+        audioQueue.length = 0;
         if (generation === responseGeneration) {
           if (currentAudio) currentAudio = null;
           if (prefetchedAudio) prefetchedAudio = null;
@@ -887,12 +1182,16 @@
       }
     }
 
-    async function getChappyResponse(userText) {
+    async function getChappyResponse(userText, recognitionEndedAt = performance.now()) {
       const requestGeneration = responseGeneration;
+      const timing = { recognitionEndedAt, firstTextAt: 0, firstChunkQueuedAt: 0,
+        firstVoiceRequestAt: 0, firstVoiceResponseAt: 0, firstPlayingAt: 0 };
       let voicePipelineResult = null;
       try {
         await loadChappyKnowledge();
         if (requestGeneration !== responseGeneration) return;
+        console.info('[4秒計測] ②D1知識の準備完了: ' +
+          Math.round(performance.now() - recognitionEndedAt) + 'ms');
 
         const systemPrompt = buildChappySystemPrompt();
         const promptText = systemPrompt + '\n\nお母さんの言葉：「' + userText + '」\n\nチャッピーとしての返事：';
@@ -906,7 +1205,7 @@
         let speechBuffer = '';
         let firstTextAt = 0;
         // 音声側の失敗をすぐ捕まえ、AIの文章生成も早めに中断する。
-        voicePipelineResult = speakChappyStream(requestGeneration).then(
+        voicePipelineResult = speakChappyStream(requestGeneration, timing).then(
           () => ({ ok: true }),
           error => {
             if (requestGeneration === responseGeneration && currentAIAbortController) {
@@ -918,14 +1217,26 @@
 
         await requestChappyAI(promptText, (delta) => {
           if (requestGeneration !== responseGeneration) return;
-          if (!firstTextAt) firstTextAt = performance.now();
+          if (!firstTextAt) {
+            firstTextAt = performance.now();
+            timing.firstTextAt = firstTextAt;
+            console.info('[4秒計測] ③AIの最初の文字が到着: ' +
+              Math.round(firstTextAt - recognitionEndedAt) + 'ms');
+          }
 
           accumulatedText += delta;
           replyBubble.textContent += delta;
           scrollToBottom();
 
+          // 短い返答も長い返答も、AIから届いた文章を逐次バッファへ追加する。
+          // 句読点・自然な語尾、または約32文字のまとまりができたら音声生成へ送る。
           speechBuffer += delta;
           const split = splitSpeechBuffer(speechBuffer, false);
+          if (split.chunks.length && !timing.firstChunkQueuedAt) {
+            timing.firstChunkQueuedAt = performance.now();
+            console.info('[4秒計測] ③-b最初の音声用文章が確定: ' +
+              Math.round(timing.firstChunkQueuedAt - recognitionEndedAt) + 'ms');
+          }
           split.chunks.forEach(chunk => queueSpeechChunk(requestGeneration, chunk));
           speechBuffer = split.rest;
         });
@@ -933,13 +1244,19 @@
         if (requestGeneration !== responseGeneration) return;
         currentAIAbortController = null;
 
+        if (!accumulatedText.trim()) throw new Error('チャッピーの返答テキストが空でした');
+
+        // 最後に残った文章も送る。短い返答も全文待ちの1回生成には戻さない。
         if (speechBuffer.trim()) {
           const finalSplit = splitSpeechBuffer(speechBuffer, true);
+          if (finalSplit.chunks.length && !timing.firstChunkQueuedAt) {
+            timing.firstChunkQueuedAt = performance.now();
+            console.info('[4秒計測] ③-b最初の音声用文章が確定（最後の残り）: ' +
+              Math.round(timing.firstChunkQueuedAt - recognitionEndedAt) + 'ms');
+          }
           finalSplit.chunks.forEach(chunk => queueSpeechChunk(requestGeneration, chunk));
           speechBuffer = '';
         }
-
-        if (!accumulatedText.trim()) throw new Error('チャッピーの返答テキストが空でした');
 
         incrementCount();
         console.log('[計測] ストリーミング返答の全文受信');
@@ -949,8 +1266,11 @@
         if (!voiceResult.ok) throw voiceResult.error;
 
         if (requestGeneration !== responseGeneration) return;
+        // チャッピーの返答も会話の文脈として保持する。記憶候補の事実にはしないよう抽出側で指示済み。
+        extractionConversation.push('チャッピー: ' + accumulatedText.trim());
         currentState = 'idle';
         setButtonState('idle');
+        scheduleMemoryExtraction();
 
       } catch (error) {
         if (requestGeneration !== responseGeneration) return;
@@ -963,24 +1283,21 @@
         }
         const voiceResult = voicePipelineResult ? await voicePipelineResult : null;
         const responseError = voiceResult && !voiceResult.ok ? voiceResult.error : error;
-        console.error('チャッピー応答エラー:', responseError);
+        console.error('チャッピー応答エラー:', responseError && responseError.name ? responseError.name : 'UnknownError');
 
         responseGeneration++;
         const errorGeneration = responseGeneration;
         if (currentAudio) {
-          currentAudio.pause();
-          currentAudio.currentTime = 0;
+          releaseVoiceAudio(currentAudio);
           currentAudio = null;
         }
         if (prefetchedAudio) {
-          prefetchedAudio.pause();
-          prefetchedAudio.removeAttribute('src');
-          prefetchedAudio.load();
+          releaseVoiceAudio(prefetchedAudio);
           prefetchedAudio = null;
         }
         if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 
-        const friendlyMessage = 'ごめんにゃ！エラーが出たにゃ（詳細: ' + responseError.message + '）';
+        const friendlyMessage = 'ごめんにゃ！通信または音声の処理でエラーが出たにゃ。少し待ってからもう一度試してほしいにゃ🐾';
         addChappyBubble(friendlyMessage);
         currentState = 'speaking';
         setButtonState('speaking');
@@ -1001,15 +1318,16 @@ function speakChappyVoice(text, callback, replyShownAt) {
   const speechGeneration = responseGeneration;
   const speechText = removeEmojis(text).trim();
 
+  if (currentVoiceAbortController) {
+    currentVoiceAbortController.abort();
+    currentVoiceAbortController = null;
+  }
   if (currentAudio) {
-    currentAudio.pause();
-    currentAudio.currentTime = 0;
+    releaseVoiceAudio(currentAudio);
     currentAudio = null;
   }
   if (prefetchedAudio) {
-    prefetchedAudio.pause();
-    prefetchedAudio.removeAttribute('src');
-    prefetchedAudio.load();
+    releaseVoiceAudio(prefetchedAudio);
     prefetchedAudio = null;
   }
   if ('speechSynthesis' in window) {
@@ -1017,6 +1335,19 @@ function speakChappyVoice(text, callback, replyShownAt) {
   }
 
   let callbackCalled = false;
+  let speechFailed = false;
+
+  const cancelPendingPrefetch = () => {
+    speechFailed = true;
+    if (currentVoiceAbortController) {
+      currentVoiceAbortController.abort();
+      currentVoiceAbortController = null;
+    }
+    if (prefetchedAudio) {
+      releaseVoiceAudio(prefetchedAudio);
+      prefetchedAudio = null;
+    }
+  };
 
   const finishSpeech = () => {
     if (callbackCalled) return;
@@ -1096,36 +1427,23 @@ function speakChappyVoice(text, callback, replyShownAt) {
 
   // 次の音声を取得し、Audioの先読みを開始する
   const prepareNextPart = () => {
-    if (speechGeneration !== responseGeneration) return Promise.resolve(null);
+    if (speechFailed || speechGeneration !== responseGeneration) return Promise.resolve(null);
     if (partIndex >= speechParts.length) return Promise.resolve(null);
 
     const speechPart = speechParts[partIndex];
     partIndex++;
     const voiceRequestStartedAt = performance.now();
 
-    return fetch(VOICE_WORKER_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: speechPart })
-    })
-      .then(async (response) => {
-        if (speechGeneration !== responseGeneration) return null;
+    const controller = new AbortController();
+    currentVoiceAbortController = controller;
 
-        if (!response.ok) {
-          const errText = await response.text();
-          throw new Error(`[Voice Worker Error ${response.status}]: ${errText}`);
+    return requestPlanBVoiceAudio(speechPart, controller.signal)
+      .then(({ audio, audioReceivedAt }) => {
+        if (speechFailed || speechGeneration !== responseGeneration) {
+          releaseVoiceAudio(audio);
+          return null;
         }
 
-        return await response.json();
-      })
-      .then((data) => {
-        if (speechGeneration !== responseGeneration || !data) return null;
-
-        if (!data.success || !data.audioUrl) {
-          throw new Error(data?.error || '音声URLを取得できませんでした');
-        }
-
-        const audio = new Audio(data.audioUrl);
         audio.preload = 'auto';
 
         // MP3全体がバッファに入ったと確認できた時点を一度だけ記録
@@ -1141,13 +1459,16 @@ function speakChappyVoice(text, callback, replyShownAt) {
         audio.load();
         prefetchedAudio = audio;
 
-        return { audio, voiceRequestStartedAt };
+        return { audio, voiceRequestStartedAt, audioReceivedAt };
       })
       .catch((error) => {
-        if (speechGeneration === responseGeneration) {
-          console.error("音声取得エラー:", error);
+        if (speechGeneration === responseGeneration && error.name !== 'AbortError') {
+          console.error("音声取得エラー:", error && error.name ? error.name : 'UnknownError');
         }
         return { error };
+      })
+      .finally(() => {
+        if (currentVoiceAbortController === controller) currentVoiceAbortController = null;
       });
   };
 
@@ -1186,13 +1507,16 @@ function speakChappyVoice(text, callback, replyShownAt) {
 
     audio.onended = () => {
       if (currentAudio !== audio) return;
+      releaseVoiceAudio(audio);
       currentAudio = null;
       playNextPart();
     };
 
     audio.onerror = () => {
       if (currentAudio !== audio) return;
+      releaseVoiceAudio(audio);
       currentAudio = null;
+      cancelPendingPrefetch();
       finishSpeech();
     };
 
@@ -1200,7 +1524,7 @@ function speakChappyVoice(text, callback, replyShownAt) {
       const playingAt = performance.now();
       console.log("音声の再生開始:", playingAt);
       console.log('[音声計測] 実際の再生開始時', getAudioBufferStatus(audio));
-      console.log('[計測] 音声URL取得から再生開始まで: ' + Math.round(playingAt - voiceRequestStartedAt) + 'ms');
+      console.log('[計測] 音声データ取得から再生開始まで: ' + Math.round(playingAt - voiceRequestStartedAt) + 'ms');
       if (typeof replyShownAt === 'number') {
         console.log('[計測] 文字表示から音声開始まで: ' + Math.round(playingAt - replyShownAt) + 'ms');
       }
@@ -1212,8 +1536,10 @@ function speakChappyVoice(text, callback, replyShownAt) {
     if (playResult && typeof playResult.catch === 'function') {
       playResult.catch((error) => {
         if (currentAudio !== audio) return;
+        releaseVoiceAudio(audio);
         currentAudio = null;
-        console.error("音声再生エラー:", error);
+        console.error("音声再生エラー:", error && error.name ? error.name : 'UnknownError');
+        cancelPendingPrefetch();
         finishSpeech();
       });
     }
@@ -1227,9 +1553,9 @@ function speakChappyVoice(text, callback, replyShownAt) {
     function setButtonState(state) {
       micButton.className = 'state-' + state;
       if (state === 'idle') {
-        micIconImg.src = '/chappy-room-main/mic-bk.png';
+        micIconImg.src = './mic-bk.png';
       } else {
-        micIconImg.src = '/chappy-room-main/mic-icon.png';
+        micIconImg.src = './mic-icon.png';
       }
     }
 
@@ -1265,9 +1591,69 @@ function speakChappyVoice(text, callback, replyShownAt) {
       });
     }
 
+    // 会話が45秒間ひと段落したら、直近の新しい会話だけを裏側で抽出する。
+    // 抽出はチャッピーの返答・音声再生を待たせず、失敗時の自動再試行もしない。
+    function scheduleMemoryExtraction() {
+      if (extractionTimer) clearTimeout(extractionTimer);
+      extractionTimer = setTimeout(() => {
+        extractionTimer = null;
+        if (currentState !== 'idle' || extractionInFlight) return;
+        runMemoryExtraction(true).catch(error => {
+          console.warn('[記憶抽出] 会話を妨げず終了しました（詳細非表示）');
+        });
+      }, 45000);
+    }
+
+    // 実際の会話をPlan-B Workerへ渡し、抽出結果は承認待ち候補としてD1へ保存する。
+    async function runMemoryExtraction(automatic = false) {
+      const deviceToken = localStorage.getItem(TOKEN_KEY);
+      if (!deviceToken) {
+        console.warn('[記憶抽出] 端末登録がないため今回は終了しました。');
+        return;
+      }
+      if (currentState !== 'idle' || extractionInFlight || extractionConversation.length === 0) return;
+
+      const conversationStart = automatic ? lastExtractedConversationLength : 0;
+      const conversationSlice = extractionConversation.slice(conversationStart);
+      const actualConversation = conversationSlice.join('\\n');
+      if (!actualConversation.trim()) return;
+      if (actualConversation.length > 12000) {
+        console.warn('[記憶抽出] 会話が12,000文字を超えたため今回は終了しました。');
+        lastExtractedConversationLength = extractionConversation.length;
+        return;
+      }
+
+      extractionInFlight = true;
+      lastExtractedConversationLength = extractionConversation.length;
+      try {
+        const response = await fetch(window.getPlanBWorkerUrl('/memory-extract'), {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Authorization': 'Bearer ' + deviceToken
+          },
+          body: JSON.stringify({ conversation: actualConversation })
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          console.warn('[記憶抽出] HTTP ' + response.status + '。今回は保存されていません。');
+          return;
+        }
+        const savedCandidates = Number(data.savedCandidates || 0);
+        console.log('[記憶抽出] 完了。新しい記憶候補 ' + savedCandidates + '件を保存しました。');
+      } catch (error) {
+        console.warn('[記憶抽出] 失敗。自動再試行はしません（詳細非表示）。');
+      } finally {
+        extractionInFlight = false;
+        if (extractionConversation.length > lastExtractedConversationLength) {
+          scheduleMemoryExtraction();
+        }
+      }
+    }
+
     // ページ表示直後にD1の知識を先読みし、最初の会話での待ち時間を減らす
     loadChappyKnowledge().catch(error => {
-      console.warn('[先読み] D1の読み込みに失敗しました。会話開始時に再試行します:', error);
+      console.warn('[先読み] D1の読み込みに失敗しました。会話開始時に再試行します（詳細非表示）。');
     });
   </script>
 </body>

@@ -1,0 +1,17 @@
+{
+  "name": "super-violet-planb-integration-local",
+  "main": "verification/integration-worker.js",
+  "compatibility_date": "2026-12-08",
+  "workers_dev": false,
+  "vars": {
+    "ALLOWED_ORIGINS": "http://127.0.0.1:8788,http://localhost:8788",
+    "CHAPPY_LOCAL_ONLY": "true"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "chappy-planb-integration-sandbox",
+      "database_id": "00000000-0000-4000-8000-000000000002"
+    }
+  ]
+}

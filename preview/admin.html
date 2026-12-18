@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>チャッピー記憶管理</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 20px 14px 40px; background: #fff8ee; color: #554638; font-family: sans-serif; }
+    main { width: min(760px, 100%); margin: 0 auto; }
+    h1 { text-align: center; font-size: 1.55rem; }
+    h2 { font-size: 1.15rem; margin: 22px 0 10px; }
+    p { line-height: 1.65; }
+    .panel { background: #fff; border: 1px solid #eadcc9; border-radius: 14px; padding: 16px; margin: 14px 0; }
+    input, textarea, select, button { width: 100%; font: inherit; padding: 12px; border-radius: 9px; }
+    input, textarea, select { border: 1px solid #cdbda9; background: #fff; color: inherit; }
+    textarea { min-height: 100px; resize: vertical; }
+    button { border: 0; background: #d99545; color: white; font-weight: 700; cursor: pointer; margin-top: 9px; }
+    button.secondary { background: #8d8174; }
+    button.danger { background: #b84c43; }
+    button:disabled { opacity: .55; cursor: wait; }
+    label { display: block; font-weight: 700; margin: 12px 0 6px; }
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+    .tabs button { margin: 0; padding: 10px 5px; background: #e9dfd2; color: #554638; }
+    .tabs button[aria-pressed="true"] { background: #d99545; color: white; }
+    .record { border: 0; border-bottom: 1px solid #eadcc9; border-radius: 0; padding: 9px 0; margin: 0; background: transparent; }
+    .record-head { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+    .record-meta { color: #786b5d; font-size: .84rem; line-height: 1.45; flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+    .record-edit-actions { display: flex; flex: 0 0 auto; flex-wrap: wrap; gap: 6px; }
+    .record-body-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: start; margin-top: 3px; }
+    .record-content-wrap {
+      display: grid; grid-template-columns: minmax(0, 1fr) auto;
+      gap: 6px; align-items: center; min-width: 0;
+    }
+    .record-content { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; margin: 4px 0; min-width: 0; }
+    .record-content.collapsed {
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .record-content-toggle {
+      position: static; width: auto; height: auto; white-space: nowrap;
+      margin: 0; padding: 3px 4px; border: 0; border-radius: 0;
+      background: transparent; color: #8d8174; font-size: .85rem;
+      line-height: 1.5; font-weight: 700;
+    }
+    .record-content-wrap.expanded { grid-template-columns: minmax(0, 1fr); }
+    .record-content-wrap.expanded .record-content-toggle { justify-self: end; }
+    .record-state-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; }
+    .record-actions button, .record-actions select, .record-edit-actions button, .record-state-actions button, .record-state-actions select {
+      width: auto; min-width: 0; margin: 0; padding: 7px 9px; font-size: .83rem;
+    }
+    .record-state-actions select { border: 1px solid #cdbda9; background: #fff; color: inherit; border-radius: 9px; }
+    .record-summary { background: transparent; border: 0; border-radius: 0; padding: 0; margin: 8px 0; line-height: 1.6; }
+    .input-suggestions { position: relative; }
+    .suggestion-list {
+      position: static; width: 100%; max-height: 220px; overflow-y: auto;
+      margin-top: 6px; padding: 5px;
+      background: #fff; border: 1px solid #cdbda9; border-radius: 10px;
+      box-shadow: 0 4px 12px rgba(70, 50, 30, .14);
+    }
+    .suggestion-list button {
+      display: block; width: 100%; min-height: 44px; margin: 0; padding: 12px;
+      background: transparent; color: #554638; text-align: left;
+      font-size: 1.05rem; font-weight: 500; line-height: 1.45;
+      border-radius: 7px;
+    }
+    .suggestion-list button:focus, .suggestion-list button:hover { background: #f6eadb; }
+    .candidate-card { padding: 8px 0; border-bottom: 1px solid #eadcc9; }
+    .candidate-card:last-child { border-bottom: 0; }
+    .candidate-card .record-content { margin: 5px 0; }
+    .candidate-origin, .record-origin { color: #8a7b6b; font-size: .76rem; line-height: 1.35; margin: 2px 0 4px; }
+    .section-toggle {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      width: 100%; margin: 0; padding: 0; border: 0; border-radius: 0;
+      background: transparent; color: inherit; text-align: left; font: inherit;
+      font-weight: 700; cursor: pointer;
+    }
+    .section-toggle-icon { color: #8d8174; font-size: 1.2rem; }
+    .password-row { display: flex; gap: 8px; align-items: stretch; }
+    .password-row input { flex: 1; min-width: 0; }
+    .password-row button { width: auto; min-width: 76px; margin: 0; padding: 8px 12px; }
+    @media (max-width: 520px) {
+      .record-body-row { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+      .record-edit-actions button, .record-state-actions button, .record-state-actions select { padding: 7px 8px; font-size: .8rem; }
+    }
+    #message { min-height: 1.5em; white-space: pre-wrap; }
+    .muted { color: #786b5d; font-size: .9rem; }
+    [hidden] { display: none !important; }
+  </style>
+
+  <meta name="theme-color" content="#fff8ee">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="apple-touch-icon" href="./chappy-icon-96.jpg">
+</head>
+<body>
+<main>
+  <h1>🐱 チャッピーの記憶管理</h1>
+  <p class="muted">管理者専用ページだよ。お母さんの端末登録とは別に、管理者パスワードで認証するよ。</p>
+
+  <section id="loginPanel" class="panel">
+    <h2>管理者ログイン</h2>
+    <form id="loginForm">
+      <label for="adminPassword">管理者パスワード</label>
+      <div class="password-row">
+        <input id="adminPassword" type="password" autocomplete="current-password" required>
+        <button id="togglePasswordButton" class="secondary" type="button" aria-pressed="false">表示</button>
+      </div>
+      <button id="loginButton" type="submit">ログイン</button>
+    </form>
+  </section>
+
+  <section id="manager" hidden>
+    <div class="panel">
+      <div class="tabs" role="group" aria-label="記憶の部屋">
+        <button type="button" data-room="mother_memories" aria-pressed="true">M：お母さん</button>
+        <button type="button" data-room="chappy_profile" aria-pressed="false">C：チャッピー</button>
+        <button type="button" data-room="fixed_rules" aria-pressed="false">固定ルール</button>
+      </div>
+      <p class="muted">記憶の追加・修正・状態変更・削除ができるよ。固定ルールは自動記憶の対象にはならないよ。</p>
+    </div>
+
+    <section class="panel">
+      <h2 id="formTitle">記憶を追加</h2>
+      <form id="recordForm">
+        <label for="category">ジャンル</label>
+        <div class="input-suggestions">
+          <input id="category" maxlength="100" required placeholder="このフィールドに入力" autocomplete="off" aria-controls="categorySuggestionList">
+          <div id="categorySuggestionList" class="suggestion-list" hidden></div>
+        </div>
+        <div id="drawerField">
+          <label for="drawerName">引き出し名</label>
+          <div class="input-suggestions">
+            <input id="drawerName" maxlength="200" required placeholder="このフィールドに入力" autocomplete="off" aria-controls="drawerSuggestionList">
+            <div id="drawerSuggestionList" class="suggestion-list" hidden></div>
+          </div>
+        </div>
+        <label for="content">内容</label>
+        <textarea id="content" maxlength="10000" required placeholder="記憶する内容"></textarea>
+        <button id="saveButton" type="submit">追加する</button>
+        <button id="cancelEditButton" class="secondary" type="button" hidden>編集をやめる</button>
+      </form>
+    </section>
+
+    <section class="panel">
+      <h2>会話から届いた記憶候補</h2>
+      <p class="muted">会話から自動抽出され、開発用D1に蓄積された候補だよ。候補もチャッピーとの会話に活用されるよ。内容を確認して、必要なら正式な記憶に追加できるよ。</p>
+      <div id="pendingCandidates"></div>
+    </section>
+
+    <section class="panel">
+      <h2><button id="recordsToggle" class="section-toggle" type="button" aria-expanded="true" aria-controls="recordsContent">
+        <span>保存されている記録</span><span id="recordsToggleIcon" class="section-toggle-icon" aria-hidden="true">－</span>
+      </button></h2>
+      <div id="recordsContent">
+        <div id="recordSummary" class="record-summary" aria-live="polite"></div>
+        <button id="refreshButton" class="secondary" type="button">一覧を更新</button>
+        <div id="records"></div>
+      </div>
+    </section>
+    <button id="logoutButton" class="secondary" type="button">ログアウト</button>
+  </section>
+
+  <p id="message" role="status" aria-live="polite"></p>
+</main>
+<script src="./worker-config.js"></script>
+<script>
+(() => {
+  'use strict';
+  // Shared Plan-B URL is configured only after the production Worker is deployed and verified.
+  const TOKEN_KEY = 'chappy_admin_session';
+  const PENDING_KEY = 'chappy_memory_candidates_dev';
+  const pendingCandidatesEl = document.getElementById('pendingCandidates');
+  const loginPanel = document.getElementById('loginPanel');
+  const manager = document.getElementById('manager');
+  const loginForm = document.getElementById('loginForm');
+  const passwordInput = document.getElementById('adminPassword');
+  const message = document.getElementById('message');
+  const recordForm = document.getElementById('recordForm');
+  const categoryInput = document.getElementById('category');
+  const categorySuggestionList = document.getElementById('categorySuggestionList');
+  const drawerField = document.getElementById('drawerField');
+  const drawerNameInput = document.getElementById('drawerName');
+  const drawerSuggestionList = document.getElementById('drawerSuggestionList');
+  const contentInput = document.getElementById('content');
+  const recordsToggle = document.getElementById('recordsToggle');
+  const recordsContent = document.getElementById('recordsContent');
+  const recordsToggleIcon = document.getElementById('recordsToggleIcon');
+  const recordsEl = document.getElementById('records');
+  const recordSummary = document.getElementById('recordSummary');
+  const saveButton = document.getElementById('saveButton');
+  const formTitle = document.getElementById('formTitle');
+  const cancelEditButton = document.getElementById('cancelEditButton');
+  let adminToken = sessionStorage.getItem(TOKEN_KEY) || '';
+  let activeRoom = 'mother_memories';
+  let editingId = null;
+  let currentRecords = [];
+
+  const roomNames = {
+    mother_memories: 'M：お母さんの記憶',
+    chappy_profile: 'C：チャッピーのプロフィール',
+    fixed_rules: '固定ルール'
+  };
+
+  function setMessage(text) { message.textContent = text || ''; }
+
+  document.getElementById('togglePasswordButton').addEventListener('click', (event) => {
+    const button = event.currentTarget;
+    const isVisible = passwordInput.type === 'text';
+    passwordInput.type = isVisible ? 'password' : 'text';
+    button.textContent = isVisible ? '表示' : '非表示';
+    button.setAttribute('aria-pressed', String(!isVisible));
+  });
+  function showManager() {
+    loginPanel.hidden = true;
+    manager.hidden = false;
+  }
+  function showLogin() {
+    adminToken = '';
+    sessionStorage.removeItem(TOKEN_KEY);
+    loginPanel.hidden = false;
+    manager.hidden = true;
+    recordsEl.replaceChildren();
+    resetForm();
+  }
+  function resetForm() {
+    editingId = null;
+    recordForm.reset();
+    const fixedRulesRoom = activeRoom === 'fixed_rules';
+    drawerNameInput.disabled = fixedRulesRoom;
+    drawerField.hidden = fixedRulesRoom;
+    formTitle.textContent = '記録を追加：' + roomNames[activeRoom];
+    saveButton.textContent = '追加する';
+    cancelEditButton.hidden = true;
+  }
+  async function api(path, body, token = adminToken) {
+    if (typeof window.getPlanBWorkerUrl !== 'function') throw new Error('Plan-B Workerの接続設定が読み込まれていません');
+    const response = await fetch(window.getPlanBWorkerUrl(path), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        ...(token ? { 'Authorization': 'Bearer ' + token } : {})
+      },
+      body: JSON.stringify(body)
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      if (response.status === 401) showLogin();
+      throw new Error(data.error || '通信に失敗したよ（' + response.status + '）');
+    }
+    return data;
+  }
+  let pendingCandidates = [];
+  async function loadPendingCandidates() {
+    const data = await api('/admin/pending-memory-items', { action: 'list' });
+    pendingCandidates = (Array.isArray(data.items) ? data.items : []).map(item => ({
+      id: item.id,
+      domain: item.domain,
+      type: item.item_type,
+      category: item.category,
+      drawer_name: item.drawer_name,
+      content: item.content_original,
+      target_id: item.target_record_id,
+      reason: item.reason,
+      origin_label: item.origin_label
+    }));
+    renderPendingCandidates();
+  }
+  function renderPendingCandidates() {
+    const pending = pendingCandidates;
+    pendingCandidatesEl.replaceChildren();
+    if (!pending.length) {
+      const empty = document.createElement('p');
+      empty.className = 'muted';
+      empty.textContent = '未確認の候補はまだないよ。チャッピーとの会話後にここへ届くよ。';
+      pendingCandidatesEl.append(empty);
+      return;
+    }
+    pending.forEach((candidate) => {
+      const card = document.createElement('article');
+      card.className = 'candidate-card';
+
+      const meta = document.createElement('div');
+      meta.className = 'record-meta';
+      const typeNames = { new: '新規', import: '取り込み', add: '既存記憶へ追加', correction: '訂正候補', duplicate: '重複候補', confirm: '再確認候補' };
+      const domainNames = { mother: 'お母さん', chappy: 'チャッピー', fixed_rule: '固定ルール', unknown: '保存先未確定' };
+      meta.textContent = (domainNames[candidate.domain] || candidate.domain || '分類不明') + ' ／ ' +
+        (typeNames[candidate.type] || candidate.type) + ' ／ ' +
+        (candidate.category || '') + ' ／ ' + (candidate.drawer_name || '');
+
+      const origin = document.createElement('p');
+      origin.className = 'candidate-origin';
+      const originLabel = candidate.origin_label === '会話から抽出'
+        ? '会話から自動抽出' : (candidate.origin_label || '出所不明');
+      origin.textContent = '出所：' + originLabel;
+
+      const body = document.createElement('p');
+      body.className = 'record-content';
+      body.textContent = candidate.content || '';
+
+      const reason = document.createElement('p');
+      reason.className = 'muted';
+      reason.textContent = candidate.reason || '';
+
+      const actions = document.createElement('div');
+      actions.className = 'record-actions';
+      const canRegister = ['mother', 'chappy', 'fixed_rule'].includes(candidate.domain) &&
+        ['new', 'import', 'add', 'correction'].includes(candidate.type);
+      const approve = makeButton(
+        canRegister ? (candidate.type === 'add' ? '既存記録に追記' : candidate.type === 'correction' ? '既存記録を修正' : '正式な記録に登録')
+          : candidate.domain === 'unknown' ? '確認して閉じる' : '確認済みにする',
+        '', async () => { await approveCandidate(candidate); }
+      );
+      const reject = makeButton('候補を閉じる', 'secondary', async () => {
+        try {
+          await api('/admin/pending-memory-items', { action: 'status', id: candidate.id, status: 'ignored' });
+          await loadPendingCandidates();
+          setMessage('候補を一覧から閉じたよ。正式な記録は変更していないよ。');
+        } catch (error) { setMessage(error.message); }
+      });
+      actions.append(approve, reject);
+      card.append(meta, origin, body, reason, actions);
+      pendingCandidatesEl.append(card);
+    });
+  }
+  async function approveCandidate(candidate) {
+    try {
+      if (candidate.domain === 'unknown' || !['new', 'import', 'add', 'correction'].includes(candidate.type)) {
+        await api('/admin/pending-memory-items', { action: 'status', id: candidate.id, status: 'reviewed' });
+        await loadPendingCandidates();
+        setMessage(candidate.domain === 'unknown'
+          ? '出所不明の候補を確認済みにしたよ。正式な記録には登録していないよ。'
+          : '候補を確認済みにしたよ。正式な記録は変更していないよ。');
+        return;
+      }
+      const result = await api('/admin/pending-memory-items', { action: 'approve', id: candidate.id });
+      await loadPendingCandidates();
+      const roomForDomain = {
+        mother: 'mother_memories',
+        chappy: 'chappy_profile',
+        fixed_rule: 'fixed_rules'
+      };
+      if (roomForDomain[candidate.domain] === activeRoom) await loadRecords();
+      setMessage('正式な記録に登録したよ（' + (result.recordId || '完了') + '）。');
+    } catch (error) { setMessage(error.message); }
+  }
+
+  async function loadRecords() {
+    setMessage('記録を読み込んでいるよ…');
+    recordsEl.replaceChildren();
+    const data = await api('/admin/records', { action: 'list', room: activeRoom });
+    currentRecords = Array.isArray(data.records) ? data.records : [];
+    updateInputSuggestions();
+    renderRecords();
+    setMessage(currentRecords.length + '件の記録を読み込んだよ。');
+  }
+  function attachInputSuggestions(input, list, getValues) {
+    const close = () => { list.hidden = true; };
+    const render = () => {
+      const typed = input.value.trim().toLocaleLowerCase('ja');
+      const values = getValues().filter(value => !typed || value.toLocaleLowerCase('ja').includes(typed));
+      list.replaceChildren();
+      values.forEach(value => {
+        const option = makeButton(value, '', () => {
+          input.value = value;
+          close();
+          input.focus();
+        });
+        option.addEventListener('pointerdown', event => event.preventDefault());
+        list.append(option);
+      });
+      list.hidden = values.length === 0;
+    };
+    input.addEventListener('focus', render);
+    input.addEventListener('input', render);
+    input.addEventListener('keydown', event => {
+      if (event.key === 'Escape') close();
+    });
+    document.addEventListener('pointerdown', event => {
+      if (!list.contains(event.target) && event.target !== input) close();
+    });
+  }
+  let inputSuggestionsAttached = false;
+  function updateInputSuggestions() {
+    if (inputSuggestionsAttached) return;
+    attachInputSuggestions(
+      categoryInput,
+      categorySuggestionList,
+      () => [...new Set(currentRecords.map(record => (record.category || '').trim()).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, 'ja'))
+    );
+    attachInputSuggestions(
+      drawerNameInput,
+      drawerSuggestionList,
+      () => [...new Set(currentRecords.map(record => (record.drawer_name || '').trim()).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, 'ja'))
+    );
+    inputSuggestionsAttached = true;
+  }
+  function makeButton(label, className, handler) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    if (className) button.className = className;
+    button.addEventListener('click', handler);
+    return button;
+  }
+  function renderRecords() {
+    recordsEl.replaceChildren();
+    const counts = { total: currentRecords.length, active: 0, ended: 0, cancelled: 0 };
+    for (const record of currentRecords) {
+      if (record.status === '継続中') counts.active++;
+      else if (record.status === '終了') counts.ended++;
+      else if (record.status === '取り消し') counts.cancelled++;
+    }
+    recordSummary.textContent =
+      '現在の記録数：' + counts.total + '件 ／ 継続中：' + counts.active +
+      '件 ／ 終了：' + counts.ended + '件 ／ 取り消し：' + counts.cancelled + '件';
+    if (!currentRecords.length) {
+      const empty = document.createElement('p');
+      empty.className = 'muted';
+      empty.textContent = 'まだ記録がないよ。';
+      recordsEl.append(empty);
+      return;
+    }
+    for (const record of currentRecords) {
+      const card = document.createElement('article');
+      card.className = 'record';
+
+      const meta = document.createElement('div');
+      meta.className = 'record-meta';
+      meta.textContent = (record.id || '') + ' ／ ' + (record.category || '') +
+        (activeRoom === 'fixed_rules' ? '' : ' ／ ' + (record.drawer_name || '引き出し未設定')) +
+        ' ／ ' + (record.status || '');
+
+      const origin = document.createElement('div');
+      origin.className = 'record-origin';
+      origin.textContent = '出所：' + (record.origin_label || '出所不明');
+
+      const editActions = document.createElement('div');
+      editActions.className = 'record-edit-actions';
+      editActions.append(
+        makeButton('修正', 'secondary', () => beginEdit(record)),
+        makeButton('追記', 'secondary', () => appendRecord(record))
+      );
+
+      const head = document.createElement('div');
+      head.className = 'record-head';
+      head.append(meta, editActions);
+
+      const contentWrap = document.createElement('div');
+      contentWrap.className = 'record-content-wrap';
+      const body = document.createElement('div');
+      body.className = 'record-content collapsed';
+      body.textContent = record.content || '';
+      const expandButton = document.createElement('button');
+      expandButton.type = 'button';
+      expandButton.className = 'record-content-toggle';
+      expandButton.textContent = '展開';
+      expandButton.setAttribute('aria-label', '記録の全文を表示');
+      expandButton.setAttribute('aria-expanded', 'false');
+      expandButton.hidden = false;
+      expandButton.addEventListener('click', () => {
+        const isExpanded = contentWrap.classList.toggle('expanded');
+        body.classList.toggle('collapsed', !isExpanded);
+        expandButton.textContent = isExpanded ? '閉じる' : '展開';
+        expandButton.setAttribute('aria-label', isExpanded ? '記録を一行表示に戻す' : '記録の全文を表示');
+        expandButton.setAttribute('aria-expanded', String(isExpanded));
+      });
+      contentWrap.append(body, expandButton);
+
+      const statusActions = document.createElement('div');
+      statusActions.className = 'record-state-actions';
+      const statusSelect = document.createElement('select');
+      statusSelect.setAttribute('aria-label', record.id + ' の状態');
+      for (const status of ['継続中', '終了', '取り消し']) {
+        const option = document.createElement('option');
+        option.value = status;
+        option.textContent = status;
+        statusSelect.append(option);
+      }
+      statusSelect.value = ['継続中', '終了', '取り消し'].includes(record.status)
+        ? record.status : '継続中';
+      statusSelect.addEventListener('change', () => changeStatus(record, statusSelect));
+      statusActions.append(
+        statusSelect,
+        makeButton('削除', 'danger', () => deleteRecord(record))
+      );
+
+      const bodyRow = document.createElement('div');
+      bodyRow.className = 'record-body-row';
+      bodyRow.append(contentWrap, statusActions);
+
+      card.append(head, origin, bodyRow);
+      recordsEl.append(card);
+      if (body.scrollWidth > body.clientWidth + 1) {
+        expandButton.hidden = false;
+      } else {
+        body.classList.remove('collapsed');
+        expandButton.hidden = true;
+      }
+    }
+  }
+  function beginEdit(record) {
+    editingId = record.id;
+    categoryInput.value = record.category || '';
+    drawerNameInput.value = record.drawer_name || '';
+    contentInput.value = record.content || '';
+    formTitle.textContent = '記録を修正：' + record.id;
+    saveButton.textContent = '修正を保存';
+    cancelEditButton.hidden = false;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  async function appendRecord(record) {
+    const addition = window.prompt('この記録に追記する内容を入力してね');
+    if (addition === null || !addition.trim()) return;
+    try {
+      await api('/admin/records', {
+        action: 'append', room: activeRoom, id: record.id, content: addition.trim()
+      });
+      await loadRecords();
+    } catch (error) { setMessage(error.message); }
+  }
+  async function changeStatus(record, statusSelect) {
+    const next = statusSelect.value;
+    if (!['継続中', '終了', '取り消し'].includes(next)) {
+      statusSelect.value = record.status || '継続中';
+      return;
+    }
+    if (!window.confirm(record.id + ' を「' + next + '」に変更する？')) {
+      statusSelect.value = record.status || '継続中';
+      return;
+    }
+    statusSelect.disabled = true;
+    try {
+      await api('/admin/records', { action: 'status', room: activeRoom, id: record.id, status: next });
+      await loadRecords();
+    } catch (error) {
+      statusSelect.value = record.status || '継続中';
+      setMessage(error.message);
+    } finally {
+      statusSelect.disabled = false;
+    }
+  }
+  async function deleteRecord(record) {
+    if (!window.confirm('「' + (record.content || '').slice(0, 70) + '」を完全に削除するよ。元に戻せないけど、本当にいい？')) return;
+    try {
+      await api('/admin/records', { action: 'delete', room: activeRoom, id: record.id });
+      if (editingId === record.id) resetForm();
+      await loadRecords();
+    } catch (error) { setMessage(error.message); }
+  }
+
+  loginForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const password = passwordInput.value;
+    document.getElementById('loginButton').disabled = true;
+    setMessage('認証中だよ…');
+    try {
+      const data = await api('/admin/login', { password }, '');
+      if (!data.adminToken) throw new Error('認証トークンを受け取れなかったよ。');
+      adminToken = data.adminToken;
+      sessionStorage.setItem(TOKEN_KEY, adminToken);
+      passwordInput.value = '';
+      showManager();
+      await Promise.all([loadRecords(), loadPendingCandidates()]);
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      document.getElementById('loginButton').disabled = false;
+    }
+  });
+
+  recordForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    saveButton.disabled = true;
+    try {
+      const action = editingId ? 'update' : 'create';
+      await api('/admin/records', {
+        action,
+        room: activeRoom,
+        id: editingId,
+        category: categoryInput.value.trim(),
+        ...(activeRoom !== 'fixed_rules' ? { drawer_name: drawerNameInput.value.trim() } : {}),
+        content: contentInput.value.trim()
+      });
+      resetForm();
+      await loadRecords();
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      saveButton.disabled = false;
+    }
+  });
+
+  recordsToggle.addEventListener('click', () => {
+    const opening = recordsContent.hidden;
+    recordsContent.hidden = !opening;
+    recordsToggle.setAttribute('aria-expanded', String(opening));
+    recordsToggleIcon.textContent = opening ? '－' : '＋';
+  });
+  cancelEditButton.addEventListener('click', resetForm);
+  document.getElementById('refreshButton').addEventListener('click', () =>
+    Promise.all([loadRecords(), loadPendingCandidates()]).catch(e => setMessage(e.message))
+  );
+  document.getElementById('logoutButton').addEventListener('click', async () => {
+    let serverRevoked = !adminToken;
+    let revokeError = '';
+    try {
+      if (adminToken) {
+        await api('/admin/logout', {});
+        serverRevoked = true;
+      }
+    } catch (error) {
+      revokeError = error.message;
+    } finally {
+      // サーバー側の結果にかかわらず、この画面の認証情報は破棄する。
+      showLogin();
+      if (serverRevoked) {
+        setMessage('ログアウトしたよ。');
+      } else {
+        setMessage('この画面からはログアウトしたよ。ただしサーバー側の無効化は確認できなかったよ。セッションはログインから最長6時間で期限切れになるよ。' + (revokeError ? '\n' + revokeError : ''));
+      }
+    }
+  });
+  document.querySelectorAll('[data-room]').forEach(button => {
+    button.addEventListener('click', async () => {
+      activeRoom = button.dataset.room;
+      drawerNameInput.disabled = activeRoom === 'fixed_rules';
+      drawerField.hidden = activeRoom === 'fixed_rules';
+      document.querySelectorAll('[data-room]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+      resetForm();
+      try { await loadRecords(); } catch (error) { setMessage(error.message); }
+    });
+  });
+
+  if (adminToken) {
+    showManager();
+    Promise.all([loadRecords(), loadPendingCandidates()]).catch(error => setMessage(error.message));
+  }
+})();
+</script>
+</body>
+</html>

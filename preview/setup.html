@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>チャッピーの初回端末登録</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      background: #fff8ee;
+      color: #554638;
+      padding: 30px 20px;
+      max-width: 420px;
+      margin: 40px auto;
+    }
+    h1 { text-align: center; }
+    input, button {
+      box-sizing: border-box;
+      width: 100%;
+      padding: 14px;
+      margin-top: 12px;
+      border-radius: 10px;
+      font-size: 16px;
+    }
+    input { border: 1px solid #cdbda9; }
+    button {
+      border: 0;
+      background: #e9a34b;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .password-row { display: flex; gap: 8px; align-items: stretch; }
+    .password-row input { flex: 1; min-width: 0; }
+    .password-row button { width: auto; min-width: 76px; margin-top: 12px; padding: 10px; }
+    #message {
+      margin-top: 20px;
+      line-height: 1.7;
+      text-align: center;
+    }
+    #openChappy {
+      display: block;
+      margin-top: 16px;
+      padding: 14px;
+      border-radius: 10px;
+      background: #8d8174;
+      color: white;
+      text-align: center;
+      text-decoration: none;
+      font-weight: bold;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <h1>🐱 チャッピーの初回登録</h1>
+  <p>はじめて使うときに、この端末を一度だけ登録するよ。</p>
+  <p>登録用パスワードを入力してね。登録が終わったら、ホーム画面のチャッピーのアイコンからいつでもお話しできるよ。</p>
+
+  <form id="registerForm">
+    <div class="password-row">
+      <input
+        id="password"
+        type="password"
+        placeholder="登録用パスワード"
+        autocomplete="current-password"
+        required
+      >
+      <button id="togglePasswordButton" type="button" aria-pressed="false">表示</button>
+    </div>
+    <button type="submit">この端末を登録する</button>
+  </form>
+
+  <div id="message" role="status"></div>
+  <a id="openChappy" href="./index.html" hidden>チャッピーを開く</a>
+
+  <script src="./worker-config.js"></script>
+  <script>
+    const TOKEN_KEY = "chappy_device_token_dev";
+
+    const form = document.getElementById("registerForm");
+    const passwordInput = document.getElementById("password");
+    const message = document.getElementById("message");
+    const openChappy = document.getElementById("openChappy");
+    const togglePasswordButton = document.getElementById("togglePasswordButton");
+
+    togglePasswordButton.addEventListener("click", () => {
+      const isVisible = passwordInput.type === "text";
+      passwordInput.type = isVisible ? "password" : "text";
+      togglePasswordButton.textContent = isVisible ? "表示" : "非表示";
+      togglePasswordButton.setAttribute("aria-pressed", String(!isVisible));
+    });
+
+    if (localStorage.getItem(TOKEN_KEY)) {
+      form.hidden = true;
+      message.textContent = "この端末は登録済みだよ。ホーム画面のチャッピーのアイコンからお話しできるよ🐾";
+      openChappy.hidden = false;
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      const password = passwordInput.value;
+      message.textContent = "登録中だよ。少し待ってね…";
+      form.querySelector("button").disabled = true;
+
+      try {
+        const response = await fetch(window.getPlanBWorkerUrl("/enroll"), {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            password: password,
+            label: "お母さんの端末"
+          })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.token) {
+          throw new Error(data.error || "登録できなかったよ");
+        }
+
+        localStorage.setItem(TOKEN_KEY, data.token);
+        passwordInput.value = "";
+        form.hidden = true;
+        message.textContent =
+          "登録できたよ！🐱 この端末の準備は完了だにゃ。";
+        openChappy.hidden = false;
+      } catch (error) {
+        message.textContent =
+          "登録に失敗したよ。パスワードや通信を確認してね。";
+        form.querySelector("button").disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

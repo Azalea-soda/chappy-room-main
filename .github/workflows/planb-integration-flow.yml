@@ -1,0 +1,26 @@
+name: Plan-B Integration Flow
+
+on:
+  push:
+    branches: [planB-consolidation-2026-12-18, main]
+    paths: ["workers/planB/**", ".github/workflows/planb-integration-flow.yml"]
+  pull_request:
+    branches: [main]
+    paths: ["workers/planB/**", ".github/workflows/planb-integration-flow.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  local-integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          node --check workers/planB/worker.js
+          node --check workers/planB/verification/integration-worker.js
+          node --check workers/planB/verification/integration-flow-check.mjs
+      - run: node workers/planB/verification/integration-flow-check.mjs

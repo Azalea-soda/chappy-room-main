@@ -1,0 +1,34 @@
+name: Plan-B source check
+
+on:
+  push:
+    branches: [planB-consolidation-2026-12-18, main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  source-and-local:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          node --check workers/planB/worker.js
+          node --check workers/planB/verification/integration-worker.js
+          node --check workers/planB/verification/integration-flow-check.mjs
+      - run: node workers/planB/verification/drawer-name-normalization-check.mjs
+      - run: sqlite3 :memory: < workers/planB/schema.sql
+      - run: python workers/planB/verification/schema-approval-check.py
+      - run: python workers/planB/verification/provenance-migration-check.py
+      - run: python workers/planB/verification/admin-prototype-check.py
+      - run: node workers/planB/verification/worker-auth-runtime-check.mjs
+      - run: node workers/planB/verification/voice-browser-contract-check.mjs
+      - run: node workers/planB/verification/wrangler-local-start-check.mjs
+      - name: Initialize and verify isolated local D1
+        timeout-minutes: 5
+        run: timeout 240s node workers/planB/verification/local-d1-init-check.mjs

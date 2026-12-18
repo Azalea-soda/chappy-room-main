@@ -1,0 +1,3 @@
+# Disposable local-only state
+.local-state/
+.integration-state/
