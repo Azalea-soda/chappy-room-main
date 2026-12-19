@@ -57,7 +57,7 @@ assert "/admin/pending-memory-items" in html, "Pending-memory API route marker m
 
 render_start = html.find("function renderRecords()")
 assert render_start >= 0, "Formal record renderer not found"
-render_end = html.find("\\n  function ", render_start + 1)
+render_end = html.find("\n  function beginEdit(", render_start + 1)
 render_block = html[render_start:render_end if render_end >= 0 else len(html)]
 assert "(record.origin_label || '出所不明')" in render_block, "Formal record provenance label is not rendered"
 assert "record.status || ''" in render_block, "Existing formal record status metadata is missing"
