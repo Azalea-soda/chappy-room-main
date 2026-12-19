@@ -24,3 +24,6 @@ jobs:
           node --check workers/planB/verification/integration-worker.js
           node --check workers/planB/verification/integration-flow-check.mjs
       - run: node workers/planB/verification/integration-flow-check.mjs
+      - name: Initialize and verify isolated local D1
+        timeout-minutes: 5
+        run: timeout 240s node workers/planB/verification/local-d1-init-check.mjs
