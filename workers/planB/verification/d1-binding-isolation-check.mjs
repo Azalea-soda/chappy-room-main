@@ -1,11 +1,23 @@
 import { spawn } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const persist = resolve("workers/planB/.local-state");
 const configPath = resolve(persist, "d1-probe-wrangler.jsonc");
 const workerPath = resolve(persist, "d1-probe-worker.mjs");
 const port = "8788";
+
+// Reuse the exact D1 binding configured by the main Plan-B Wrangler config.
+// This keeps the isolated probe on the same disposable local D1 state as the
+// initializer, instead of silently creating a separate database with a dummy ID.
+const mainConfig = JSON.parse(readFileSync(resolve("workers/planB/wrangler.jsonc"), "utf8"));
+const mainD1 = mainConfig.d1_databases?.find(database => database.binding === "DB");
+if (!mainD1?.database_name || !mainD1?.database_id) {
+  throw new Error("Plan-B Wrangler config is missing the DB D1 binding.");
+}
+if (mainD1.database_name !== "chappy-planb-sandbox") {
+  throw new Error("Unexpected Plan-B D1 database name: " + mainD1.database_name);
+}
 const origin = `http://127.0.0.1:${port}`;
 
 mkdirSync(persist, { recursive: true });
@@ -27,8 +39,8 @@ writeFileSync(configPath, JSON.stringify({
   workers_dev: false,
   d1_databases: [{
     binding: "DB",
-    database_name: "chappy-planb-sandbox",
-    database_id: "00000000-0000-4000-8000-000000000001"
+    database_name: mainD1.database_name,
+    database_id: mainD1.database_id
   }]
 }, null, 2));
 
