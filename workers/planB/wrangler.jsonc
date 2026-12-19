@@ -1,5 +1,5 @@
 {
-  "name": "super-violet-planb-local",
+  "name": "super-violet-planb",
   "main": "worker.js",
   "compatibility_date": "2026-12-08",
   "workers_dev": false,
