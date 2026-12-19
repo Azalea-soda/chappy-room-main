@@ -27,7 +27,7 @@ jobs:
       - name: Check drawer-name normalization
         run: node workers/planB/verification/drawer-name-normalization-check.mjs
       - name: Validate isolated D1 schema
-        run: sqlite3 :memory: < workers/planB/schema.sql
+        run: "sqlite3 :memory: < workers/planB/schema.sql"
       - name: Check approval transactions
         run: python3 workers/planB/verification/schema-approval-check.py
       - name: Check provenance migration
