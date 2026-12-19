@@ -797,7 +797,7 @@ async function handlePendingMemoryItems(body, env, cors) {
         ? "UPDATE " + room.table + " SET content = content || ? || ?, updated_at = ? WHERE id = ? AND EXISTS (SELECT 1 FROM pending_memory_items WHERE id = ? AND status = 'new') AND NOT EXISTS (SELECT 1 FROM pending_item_approvals WHERE pending_item_id = ?)"
         : "UPDATE " + room.table + " SET content = ?, updated_at = ? WHERE id = ? AND EXISTS (SELECT 1 FROM pending_memory_items WHERE id = ? AND status = 'new') AND NOT EXISTS (SELECT 1 FROM pending_item_approvals WHERE pending_item_id = ?)";
       const stmt = item.item_type === "add"
-        ? env.DB.prepare(sql).bind("\\n", item.content_original, new Date().toISOString(), item.target_record_id, item.id, item.id)
+        ? env.DB.prepare(sql).bind("\n", item.content_original, new Date().toISOString(), item.target_record_id, item.id, item.id)
         : env.DB.prepare(sql).bind(item.content_original, new Date().toISOString(), item.target_record_id, item.id, item.id);
       statements.push(stmt);
     } else {
