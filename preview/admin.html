@@ -424,7 +424,7 @@
       meta.className = 'record-meta';
       meta.textContent = (record.id || '') + ' ／ ' + (record.category || '') +
         (activeRoom === 'fixed_rules' ? '' : ' ／ ' + (record.drawer_name || '引き出し未設定')) +
-        ' ／ ' + (record.status || '');
+        ' ／ ' + (record.status || '') + ' ／ ' + (record.origin_label || '出所不明');
 
       const editActions = document.createElement('div');
       editActions.className = 'record-edit-actions';
